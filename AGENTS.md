@@ -15,6 +15,12 @@ Generic, open swarm engine, v0. Working name (kept only in `src/name.ts`). Full 
 - `bun test` — run tests
 - `bun run typecheck` — typecheck
 - `bun run accept:m1` — M1 acceptance check (prints real output)
+- `bun run matrix:m1` — full M1 test matrix, about a minute; rewrites [docs/M1-EVIDENCE.md](docs/M1-EVIDENCE.md)
+- `bun run mutants:m1` — breaks the queue on purpose and checks that the tests notice
+
+## Layout
+- `src/queue.ts` — the queue library; `src/schema.ts` — its tables
+- `scripts/` — scripted nodes, test scenarios and the M1 checks; `test/` — `bun test` suites
 
 ## Limits
 - No secrets and no employer references in the repo.
@@ -25,7 +31,7 @@ Generic, open swarm engine, v0. Working name (kept only in `src/name.ts`). Full 
 ## Milestone status
 | Milestone | Status |
 |---|---|
-| M1 Core queue | in progress |
+| M1 Core queue | done ([evidence](docs/M1-EVIDENCE.md)) |
 | M2 KYC plug-in + snapshots | planned |
 | M3 Checker layers | planned |
 | M4 Batch arm + metrics | planned |

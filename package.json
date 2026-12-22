@@ -1,0 +1,14 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "accept:m1": "bun scripts/accept-m1.ts",
+    "matrix:m1": "bun scripts/matrix-m1.ts",
+    "mutants:m1": "bun scripts/mutants-m1.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "typescript": "^7.1.2"
+  }
+}
