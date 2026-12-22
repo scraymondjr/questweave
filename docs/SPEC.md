@@ -1,6 +1,6 @@
 # Swarm engine v0: build spec (KYC privacy cause)
 
-Export of the approved v0 spec Page, including the coverage correction of Dec 21, 2026. Diagrams are described in words. Labels: **Verified** = read from a real source; **Proposal** = design choice.
+Export of the approved v0 spec Page, including the coverage correction and the merits-evidence addition of Dec 21, 2026. Diagrams are described in words. Labels: **Verified** = read from a real source; **Proposal** = design choice.
 
 > Mission: just as open models are needed, open swarms are needed that direct open and closed models toward tangible outcomes that serve the public good.
 
@@ -34,7 +34,7 @@ Flow: cause plug-in (charter + deliverables + task types + checkers) -> planner 
 | KYC deliverable | Intended users | Parts | Done when |
 |---|---|---|---|
 | Public rights report + evidence file | Advocacy groups, litigators, lawmakers, journalists, the public | One chapter per rule or right; each chapter holds findings | Every finding has all required fields, counterargument and adverse precedent checked, verdict confirmed by a human |
-| Bill drafts (any number) | Lawmakers, advocacy groups | Clauses, each tracing to verified claims; list of report findings addressed | Every clause traces to verified claims and names the findings it addresses; human/lawyer approved |
+| Bill drafts (any number) | Lawmakers, advocacy groups | Drawn mainly on merits evidence and less invasive alternatives; the report uses both case law and merits evidence. Clauses, each tracing to verified claims; list of report findings addressed | Every clause traces to verified claims and names the findings it addresses; human/lawyer approved |
 | Evidence base | A later researcher or swarm that never used this engine | Claims, dead ends, open questions, sources, dependency links | Export readable without the engine; a fresh agent can trace sample claims to sources and pick up an open question |
 
 Different bills may take different approaches to the same finding. Hypothesis to test, not a premise: "KYC laws violate constitutional rights." A finding may conclude there is no violation under current law.
@@ -60,10 +60,11 @@ Default jurisdiction: US federal.
 | Map rule | Find a KYC rule and copy its exact text | Citation + verbatim quote + snapshot hash |
 | Describe effect | State what the rule makes people or banks do | Effect statement citing the rule text |
 | Extract holding | State what a case held, quoting it | Holding + quote + citation |
+| Find non-case evidence | Find substantive evidence beyond case law, for or against the rule (see evidence types) | Claim labelled with its evidence type + quote + source |
 | Build argument | Link the verified rule to a constitutional right | Argument with cited claims |
 | Counterargument | Find the strongest opposing argument and adverse precedent | Counter-claim with sources |
 | Find impact | Find a sourced real-world example of the rule's effect | Impact claim with source, or 'none found' (stating where looked) |
-| Propose verdict | Apply the verdict criteria to the verified claims | Proposed verdict + reasons |
+| Propose verdict | Apply the legal-status criteria (from case law) and the merits criteria (from all evidence) separately | Proposed legal status + reasons; proposed merits strength + reasons |
 | Draft clause (after report) | Write one bill clause citing verified claims and findings | Clause + claim ids + finding ids |
 
 | Finding field | Content |
@@ -73,14 +74,30 @@ Default jurisdiction: US federal.
 | Right affected | e.g. Fourth Amendment |
 | Argument that it is violated | With sources |
 | Strongest counterargument and adverse precedent | Required, with sources |
-| Verdict | Recognized by courts / contested / weak under current precedent / no violation under current law |
+| Legal status today (case law) | Recognized by courts / contested / weak under current precedent / no violation under current law |
+| Strength on the merits (argument and normative) | Strong / arguable / weak / unsupported: is the rule justified, and were the rulings rightly decided? Weighed on all evidence types, including the best evidence for KYC |
+| Less invasive alternatives | Alternatives that meet the rule's stated aim with less intrusion, e.g. privacy-preserving identity checks, with evidence |
 | Real-world impact | Documented, where a source exists |
 
-Verdicts: reviewers propose, a human confirms, and only after the chapter's coverage bar is met. The report never states an argument as settled law; arguments are labelled as arguments.
+| Evidence type (beyond case law) | Examples |
+|---|---|
+| Founding text and history | Constitutional text; founding-era history, e.g. general warrants and writs of assistance |
+| Commentary | Legal scholarship; legislative history of the BSA and USA PATRIOT Act s.326 |
+| Government reviews | Audits and reports (e.g. GAO, Treasury, Inspectors General, Congress) on effectiveness, cost and privacy |
+| Empirical data | Whether KYC reduces money laundering and crime; compliance costs; data breaches of collected ID; exclusion from banking; chilling effects |
+| Other countries | Approaches elsewhere, and evidence of their results |
+| Alternatives | Less invasive options, including privacy-preserving identity checks |
+| Case for KYC | The best evidence in favor of KYC, weighed alongside the rest |
+
+Evidence types and how each is checked are KYC cause configuration; the engine core stays generic.
+
+Legal status and merits strength are stored and shown separately. A finding may say "allowed today, but wrongly decided, because…": case law says what was decided, not whether it was right. The merits judgment is always labelled as an argument, never as settled law. Verdicts: reviewers propose, a human confirms, and only after the chapter's coverage bar is met. The report never states an argument as settled law; arguments are labelled as arguments.
 
 ## First chapter: bank ID rule and the Fourth Amendment
 
 Experiment slice. Rule and statute text verified.
+
+The chapter also gathers anything of substance beyond case law that adds weight to or against the argument, for the report and especially for bill drafts.
 
 The cases below are **unranked starting leads from a brief search, not an assessment of the law**. They say nothing about what a verdict will be. The chapter's goal is systematic coverage of case law on KYC, bank ID and financial records and the Fourth Amendment.
 
@@ -116,7 +133,7 @@ The cases below are **unranked starting leads from a brief search, not an assess
 | Gaps | Known gaps and unsearched areas |
 | Not found | Always states where it was looked for |
 
-Proposed coverage bar before any verdict is proposed: every starting lead's forward and backward citation trail followed at least one hop; each of the Supreme Court, the federal circuits and district courts searched with a recorded query set; every screened case has a reason; known gaps listed. A human confirms the bar is met. Later candidate chapters, unresearched: First Amendment association, Fifth Amendment self-incrimination, due process.
+The coverage record also covers the non-case-law evidence types: sources and queries searched per type, items screened in or out with a reason, gaps, and where "not found" was looked for. Proposed coverage bar before any verdict is proposed: every starting lead's forward and backward citation trail followed at least one hop; each of the Supreme Court, the federal circuits and district courts searched with a recorded query set; every screened case has a reason; known gaps listed. A human confirms the bar is met. Later candidate chapters, unresearched: First Amendment association, Fifth Amendment self-incrimination, due process.
 
 ## Source to claim to finding (proposal)
 
@@ -126,15 +143,24 @@ Official source (eCFR, U.S. Code, opinion) -> pinned snapshot (hash + date check
 
 | Layer | Checks | Cannot verify |
 |---|---|---|
-| 1. Automatic, sandboxed | Citation resolves to pinned snapshot; quote matches source text after normalization; required fields present (all finding fields); near-duplicate detection | Whether the source supports the claim; legal meaning |
-| 2. Independent reviewer nodes | Does the source support the claim? Correct stance (supports / adverse)? Propose verdict from criteria. Reviewers never see worker notes | Soundness of a legal conclusion |
+| 1. Automatic, sandboxed | Citation resolves to pinned snapshot; quote matches source text after normalization; required fields present (all finding fields); evidence-type label present and known to the cause; near-duplicate detection | Whether the source supports the claim; legal meaning; method quality |
+| 2. Independent reviewer nodes | Does the source support the claim? Correct stance (supports / adverse)? Checks by evidence type. Propose legal status and merits strength separately, from their criteria. Reviewers never see worker notes | Soundness of a legal conclusion; truth of a normative argument |
 | 3. Human / lawyer | Confirms verdicts, report findings, bill text | Nothing is final without this for verdicts and bills |
+
+| Claim label (evidence type) | Reviewer checks |
+|---|---|
+| Holding | Quote matches; the case holds what the claim says; later treatment noted |
+| Historical fact | Source and quote support it; context not dropped |
+| Empirical finding | Source and quote support it; method, sample, date and limits stated; conflicts with other data noted |
+| Expert opinion | Attributed correctly; author's basis and credentials stated; opposing expert views noted |
+| Normative argument | Premises sourced; best objection answered. Never marked "true" or "false" |
+
 
 ## Evidence base deliverable (proposal)
 
 | Item | Spec |
 |---|---|
-| Each claim carries | Source link, exact quote, date checked, verification status, reviewer outcomes, model/version, links to counterarguments, version |
+| Each claim carries | Evidence type (holding / historical fact / empirical finding / expert opinion / normative argument), source link, exact quote, date checked, verification status, reviewer outcomes, model/version, links to counterarguments, version |
 | Also included | Dead ends and open questions |
 | Staleness | When a law or ruling changes, affected claims and dependent outputs are flagged stale (manual in v0) |
 | Export | claims.jsonl, sources.jsonl, dead_ends.jsonl, open_questions.jsonl, links.jsonl, plus README.md and report.md; documented schema |
@@ -156,9 +182,9 @@ Official source (eCFR, U.S. Code, opinion) -> pinned snapshot (hash + date check
 | leases | id, task_id, node_id, expires_at, heartbeat_at, state |
 | results | id, lease_id, payload, model, model_version, tokens, cost, submitted_at |
 | checks | id, result_id, layer, verdict, reason |
-| claims | id, result_id, source_id, citation, quote, stance, status, date_checked, stale, version, dedupe_key |
+| claims | id, result_id, source_id, evidence_type (cause-defined), citation, quote, stance, status, date_checked, stale, version, dedupe_key |
 | claim_links | from_claim, to_claim, kind (counterargument / depends_on / supersedes) |
-| findings | id, part_id, rule_claim, effect, right, argument, counter, proposed_verdict, confirmed_verdict, impact |
+| findings | id, part_id, rule_claim, effect, right, argument, counter, proposed_legal_status, confirmed_legal_status, proposed_merits, confirmed_merits, alternatives, impact |
 | board_notes | id, branch, kind (finding / dead end / obstacle), text, status |
 | sources | id, url, retrieved_at, hash, text, rights_status |
 | events | seq, at, actor, op, object, before, after (append-only) |
@@ -215,6 +241,7 @@ reviewer packet never includes board notes
 | Success | Arm D beats arm A on the main metric in most repeats, with no worse false-accept rate |
 | Stop / rethink | No arm beats batch beyond run-to-run spread; or gains come from duplicates; or human check disagrees with reviewers often |
 | Slice fit | Workable: clear rule text. Weaker than a numeric task because relevance and verdicts need judgment |
+| Non-case evidence | Not added to the v0 experiment slice; evidence types beyond case law and the merits judgment come with the full chapter |
 | Corpus | The experiment may use a bounded corpus (a fixed set of sources and cases) so runs are comparable; the full chapter needs the full sweep |
 | Answer key | Built independently of the swarm: a human or a separate process not run through the engine, using its own searches and citation trails, not just the starting leads |
 | Discovery beyond the key | Also count relevant cases an arm finds that are not in the key, checked by a human |
@@ -269,7 +296,7 @@ Each ends with a check; deliverable milestones end in a real artifact.
 | Deliverables | Rights report + evidence base first; bill drafts after the report |
 | Report audience | Advocacy groups, litigators, lawmakers, journalists, the public |
 | First chapter / experiment slice | Bank customer identification rule and the Fourth Amendment |
-| Verdict criteria | Recognized by courts / contested / weak under current precedent / no violation under current law |
+| Verdict criteria | Legal status: recognized by courts / contested / weak under current precedent / no violation under current law. Merits strength: strong / arguable / weak / unsupported (proposal) |
 | Evidence content license | CC BY 4.0 |
 | Node model for experiment | One cheap model via API |
 | Repeats per arm | 5 |
