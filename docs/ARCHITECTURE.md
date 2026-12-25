@@ -1,8 +1,10 @@
-# Architecture
+# QuestWeave architecture
 
-How the engine is put together after the decentralized build. Choices and their reasons are in [DECISIONS.md](DECISIONS.md); the product spec is [SPEC.md](SPEC.md).
+How the QuestWeave engine is put together after the decentralized build. Choices and their reasons are in [DECISIONS.md](DECISIONS.md); the product spec is [SPEC.md](SPEC.md).
 
 ## Shape
+
+Naming: user-facing text calls a research cause a **Quest**. The protocol and code call it `cause`, and so does this document.
 
 A **cause hub** is one process that owns one SQLite file and one Ed25519 key. It runs a cause: it holds the charter, hands out leases, checks what comes back, and publishes a signed bundle of what was verified. **Workers** are separate processes with their own keys. They only ever call the hub; the hub never calls anyone. **A second hub** learns from the first only by reading its bundle from files.
 

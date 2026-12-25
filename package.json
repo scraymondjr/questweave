@@ -1,5 +1,11 @@
 {
+  "name": "questweave",
+  "description": "QuestWeave: an open, decentralized engine for community research Quests",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/scraymondjr/questweave.git"
+  },
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",

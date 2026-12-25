@@ -1,6 +1,8 @@
-# swarm-engine — agent guide
+# QuestWeave — agent guide
 
-Generic, open swarm engine, v0. Working name (kept only in `src/name.ts`). Full spec: [docs/SPEC.md](docs/SPEC.md). Stack: TypeScript on Bun + SQLite.
+QuestWeave is a generic, open, decentralized engine for community research Quests, v0. Code reads the display name from `src/name.ts`; the lowercase id `questweave` is in `package.json`. User-facing overview: [README.md](README.md). Full spec: [docs/SPEC.md](docs/SPEC.md). Stack: TypeScript on Bun + SQLite.
+
+Naming: a **Quest** is the user-facing word for a research cause. The protocol and code call it `cause` (`cause_id`, `src/causes/`, `--cause`); those identifiers stay as they are, and the docs below use `cause` when they name the code concept.
 
 ## Principles
 - Manage the work, not the workers: nodes pull tasks through leases; leases expire.

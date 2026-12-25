@@ -1,4 +1,4 @@
-# Swarm engine v0: build spec (KYC privacy cause)
+# QuestWeave v0: build spec (KYC privacy cause)
 
 Export of the approved v0 spec Page, including the coverage correction and the merits-evidence addition of Dec 21, 2026. Diagrams are described in words. Labels: **Verified** = read from a real source; **Proposal** = design choice.
 

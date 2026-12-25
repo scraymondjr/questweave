@@ -1,4 +1,6 @@
-# Decisions and spec interpretations
+# QuestWeave decisions and spec interpretations
+
+Naming: a **Quest** in user-facing text is a `cause` in the protocol and code; this record uses `cause`.
 
 ## M1 Core queue
 
