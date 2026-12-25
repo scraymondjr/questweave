@@ -1,0 +1,54 @@
+{
+  "gaps": [],
+  "refused": [
+    {
+      "key": "cfr-31-1020-220",
+      "pinned_from": "https://www.ecfr.gov/api/renderer/v1/content/enhanced/current/title-31?part=1020&section=1020.220",
+      "tried": [
+        {
+          "url": "https://www.ecfr.gov/current/title-31/section-1020.220",
+          "at": "2026-12-25T04:19:16.461Z",
+          "outcome": "HTTP 200 but the page is not the source (no \"1020.220\"); 10596 bytes discarded"
+        }
+      ]
+    },
+    {
+      "key": "skinner-489-us-602",
+      "pinned_from": "https://www.law.cornell.edu/supremecourt/text/489/602",
+      "tried": [
+        {
+          "url": "https://supreme.justia.com/cases/federal/us/489/602/",
+          "at": "2026-12-25T04:19:40.597Z",
+          "outcome": "HTTP 403"
+        }
+      ]
+    },
+    {
+      "key": "carpenter-585-us-296",
+      "pinned_from": "https://www.law.cornell.edu/supremecourt/text/16-402",
+      "tried": [
+        {
+          "url": "https://supreme.justia.com/cases/federal/us/585/16-402/",
+          "at": "2026-12-25T04:19:40.810Z",
+          "outcome": "HTTP 403"
+        }
+      ]
+    },
+    {
+      "key": "nsbu-ca11-24-10736",
+      "pinned_from": "https://media.ca11.uscourts.gov/opinions/pub/files/202410736.pdf",
+      "tried": [
+        {
+          "url": "https://law.justia.com/cases/federal/appellate-courts/ca11/24-10736/24-10736-2025-12-16.html",
+          "at": "2026-12-25T04:19:40.914Z",
+          "outcome": "HTTP 403"
+        },
+        {
+          "url": "https://www.courtlistener.com/?q=%2224-10736%22",
+          "at": "2026-12-25T04:19:40.938Z",
+          "outcome": "HTTP 403"
+        }
+      ]
+    }
+  ]
+}

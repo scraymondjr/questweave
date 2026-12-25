@@ -1,0 +1,18 @@
+{
+  "snapshots": [
+    {
+      "key": "tomato-notes",
+      "title": "Tomato notes (fixture)",
+      "url": "file:snapshots/fixture/tomato-notes.txt",
+      "retrieved_at": "2026-12-25T00:00:00.000Z",
+      "raw_sha256": "sha256:55e1ee69f7c5161ea4c9427f4ef9baccb838913416de40162c6d5674c5722b7c",
+      "text_sha256": "sha256:55e1ee69f7c5161ea4c9427f4ef9baccb838913416de40162c6d5674c5722b7c",
+      "extraction": "as-is",
+      "normalizer": "text-v1",
+      "rights_status": "fixture_original",
+      "raw_file": "tomato-notes.txt",
+      "text_file": "tomato-notes.txt",
+      "note": "Written for this repository as test data; not fetched from anywhere."
+    }
+  ]
+}
