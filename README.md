@@ -72,6 +72,8 @@ Milestone status is tracked in [AGENTS.md](AGENTS.md#milestone-status).
 
 ## Documentation
 
+- [CHARTER.md](CHARTER.md) — mission, deliverable rule, commons and trust principles, Quest Charter contract
+- [docs/ROADMAP.md](docs/ROADMAP.md) — how the swarm operates, built vs planned, Quest lineup, launch plan
 - [AGENTS.md](AGENTS.md) — principles, commands, layout, rules for changes, milestone status
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — layers, protocol objects, event log, bundle format
 - [docs/DECISIONS.md](docs/DECISIONS.md) — choices made during builds and why
