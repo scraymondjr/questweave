@@ -14,13 +14,30 @@ Generic, open swarm engine, v0. Working name (kept only in `src/name.ts`). Full 
 - `bun install` — install dependencies
 - `bun test` — run tests
 - `bun run typecheck` — typecheck
+- `bun run check:deps` — layer and edge rules, and no domain term in the core; also proves each rule can fail
 - `bun run accept:m1` — M1 acceptance check (prints real output)
+- `bun run accept:decentralized` — two hubs and four workers as real processes (prints real output, about 20 s)
 - `bun run matrix:m1` — full M1 test matrix, about a minute; rewrites [docs/M1-EVIDENCE.md](docs/M1-EVIDENCE.md)
 - `bun run mutants:m1` — breaks the queue on purpose and checks that the tests notice
+- `bun run verify:snapshots` — re-hash the pinned sources (offline)
+- `bun run fetch:snapshots` — the only command that uses the network; run once, by hand
+- `bun run hub`, `bun run worker`, `bun run admin` — start a hub, a scripted worker, or operator commands (export, import, verify-log, audit, status)
+- `bun run verify:bundle <folder>` — check a commons bundle with no engine code
 
 ## Layout
-- `src/queue.ts` — the queue library; `src/schema.ts` — its tables
-- `scripts/` — scripted nodes, test scenarios and the M1 checks; `test/` — `bun test` suites
+Layers and the rules between them: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- `src/protocol/` N0, `store/` L0, `charter/` L1, `queue/` L2, `evidence/` L3, `checks/` L4, `allocation/` L5, `causes/<name>/` L6, `api/` L7, `surfaces/` L8
+- `src/node/` — a worker (imports the protocol only); `src/app/` — wiring and CLI entry points
+- `src/queue.ts` — the M1 entry point, kept importable
+- `snapshots/<cause>/` — pinned sources with `manifest.json` and `gaps.json`
+- `tools/verify-bundle.mjs` — standalone bundle verifier
+- `scripts/` — scripted nodes, scenarios, checks; `test/` — `bun test` suites
+
+## Rules for changes
+- A new file goes in one layer and imports only downward; run `bun run check:deps`.
+- Core layers hold no legal or identity-check vocabulary, even in comments. A cause is config in `src/causes/`.
+- Source text comes only from `snapshots/`. Never type it from memory.
+- No verdict, ranking or assessment of any question, anywhere.
 
 ## Limits
 - No secrets and no employer references in the repo.
@@ -32,9 +49,10 @@ Generic, open swarm engine, v0. Working name (kept only in `src/name.ts`). Full 
 | Milestone | Status |
 |---|---|
 | M1 Core queue | done ([evidence](docs/M1-EVIDENCE.md)) |
-| M2 KYC plug-in + snapshots | planned |
-| M3 Checker layers | planned |
-| M4 Batch arm + metrics | planned |
+| Decentralized build: layers, signed protocol, hub API, commons bundle | done (`bun run accept:decentralized`) |
+| M2 KYC plug-in + snapshots | Rule Map wedge and chapter structure done; rest planned |
+| M3 Checker layers | deterministic checks, blind review, seeded claims done; agreement class and audit sampling planned |
+| M4 Batch arm + metrics | metrics from the log done; batch arm planned |
 | M5 Share, spread, boost | planned |
 | M6 Experiment | planned |
 | M7 First finished chapter + evidence export | planned |
