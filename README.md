@@ -76,3 +76,4 @@ Milestone status is tracked in [AGENTS.md](AGENTS.md#milestone-status).
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — layers, protocol objects, event log, bundle format
 - [docs/DECISIONS.md](docs/DECISIONS.md) — choices made during builds and why
 - [docs/SPEC.md](docs/SPEC.md) — the v0 build spec
+- [docs/quests/citizen-doge.md](docs/quests/citizen-doge.md) — Citizen DOGE Quest concept and San Diego / California local budget wedge
