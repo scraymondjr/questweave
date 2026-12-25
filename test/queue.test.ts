@@ -25,13 +25,20 @@ const addTask = (priority = 0) => queue.createTask({ causeId, type: "any", partI
 test("work packet carries the task and its parts", () => {
   const second = queue.createPart({ deliverableId, name: "second" });
   const id = queue.createTask({ causeId, type: "opaque type", partIds: [second, partId, partId], branch: "b", priority: 3 });
+  // Since the decentralized build a packet also carries public uids, the hashed
+  // spec (none here) and the lease limits; see docs/DECISIONS.md.
+  const uid = expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/);
   expect(queue.leaseNext("a")).toEqual({
     leaseId: 1,
+    leaseUid: uid,
     expiresAt: 1100,
-    task: { id, causeId, type: "opaque type", branch: "b", priority: 3 },
+    ttlMs: 100,
+    hardDeadline: null,
+    attempt: 1,
+    task: { id, uid, causeId, type: "opaque type", branch: "b", priority: 3, spec: null, specHash: null },
     parts: [
-      { id: partId, name: "part", deliverableId },
-      { id: second, name: "second", deliverableId },
+      { id: partId, uid, name: "part", deliverableId },
+      { id: second, uid, name: "second", deliverableId },
     ],
   });
 });
@@ -47,9 +54,12 @@ test("an accepted result records payload, model and version", () => {
   addTask();
   const { leaseId } = queue.leaseNext("a")!;
   now = 1050;
-  expect(queue.submit({ leaseId, nodeId: "a", ...result })).toEqual({ accepted: true, resultId: 1 });
+  // payload_hash is SHA-256 of the canonical payload text; an unsigned M1 result has no sig.
+  const payloadHash = "sha256:" + new Bun.CryptoHasher("sha256").update('{"any":["json"]}').digest("hex");
+  const resultUid = expect.stringMatching(/^sha256:[0-9a-f]{64}$/);
+  expect(queue.submit({ leaseId, nodeId: "a", ...result })).toEqual({ accepted: true, resultId: 1, resultUid, payloadHash });
   expect(queue.db.query("SELECT * FROM results").all()).toEqual([
-    { id: 1, cause_id: causeId, lease_id: leaseId, payload: '{"any":["json"]}', model: "scripted", model_version: "1", submitted_at: 1050 },
+    { id: 1, uid: resultUid, cause_id: causeId, lease_id: leaseId, payload: '{"any":["json"]}', payload_hash: payloadHash, sig: null, signed: null, model: "scripted", model_version: "1", submitted_at: 1050 },
   ]);
 });
 
@@ -109,7 +119,7 @@ test("the database itself refuses a cross-cause link and a second active lease",
   ).toThrow("FOREIGN KEY");
   queue.leaseNext("a");
   expect(() =>
-    queue.db.run("INSERT INTO leases (cause_id, task_id, node_id, expires_at, heartbeat_at) VALUES (?, ?, 'b', 9999, 0)", [causeId, taskId]),
+    queue.db.run("INSERT INTO leases (uid, cause_id, task_id, node_id, granted_at, expires_at, heartbeat_at) VALUES ('second', ?, ?, 'b', 0, 9999, 0)", [causeId, taskId]),
   ).toThrow("UNIQUE");
 });
 

@@ -5,22 +5,24 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const root = join(import.meta.dir, "..");
-const QUEUE = "src/queue.ts";
-const SCHEMA = "src/schema.ts";
+// The queue library is split into layers; each mutation names the file it breaks.
+const STORE = "src/store/store.ts";
+const QUEUE = "src/queue/queue.ts";
+const SCHEMA = "src/store/schema.ts";
 
 const mutants: { name: string; file: string; from: string; to: string }[] = [
   { name: "unchanged code (must pass)", file: QUEUE, from: "", to: "" },
-  { name: "claim without taking the write lock first", file: QUEUE, from: "fn(this.clock())).immediate()", to: "fn(this.clock())).deferred()" },
-  { name: "clock read before the lock is won", file: QUEUE, from: "return this.db.transaction(() => fn(this.clock())).immediate()", to: "const now = this.clock(); return this.db.transaction(() => fn(now)).immediate()" },
+  { name: "claim without taking the write lock first", file: STORE, from: "fn((this.txNow = this.clock()))).immediate()", to: "fn((this.txNow = this.clock()))).deferred()" },
+  { name: "clock read before the lock is won", file: STORE, from: "return this.db.transaction(() => fn((this.txNow = this.clock()))).immediate()", to: "const now = (this.txNow = this.clock()); return this.db.transaction(() => fn(now)).immediate()" },
   { name: "lease lives 1 ms too long", file: QUEUE, from: "expires_at <= ?", to: "expires_at < ?" },
   { name: "node operations do not expire leases", file: QUEUE, from: "      this.expireStaleAt(now);\n", to: "" },
-  { name: "expired task does not return to the queue", file: QUEUE, from: 'this.endLease(lease, "expired", "open")', to: 'this.endLease(lease, "expired", "submitted")' },
+  { name: "expired task does not return to the queue", file: QUEUE, from: 'this.endLease(now, lease, "expired", "open")', to: 'this.endLease(now, lease, "expired", "submitted")' },
   { name: "dead leases still accepted", file: QUEUE, from: 'if (lease.state !== "active")', to: "if (false)" },
   { name: "anyone may use a lease", file: QUEUE, from: "if (lease.node_id !== input.nodeId)", to: "if (false)" },
   { name: "heartbeat does not extend the lease", file: QUEUE, from: ".run(now, expiresAt, lease.id)", to: ".run(now, lease.expires_at, lease.id)" },
   { name: "task with no part allowed", file: QUEUE, from: "if (partIds.length === 0)", to: "if (false)" },
   { name: "part of another cause not checked", file: QUEUE, from: "WHERE id = ? AND cause_id = ?", to: "WHERE id = ? AND 0 < ?" },
-  { name: "no retry when creating the database", file: QUEUE, from: "performance.now() > giveUpAt", to: "true" },
+  { name: "no retry when creating the database", file: STORE, from: "performance.now() > giveUpAt", to: "true" },
   { name: "events can be deleted", file: SCHEMA, from: "BEFORE DELETE ON events\nBEGIN SELECT RAISE(ABORT, 'events is append-only')", to: "BEFORE DELETE ON events\nBEGIN SELECT 1" },
   { name: "events can be replaced", file: SCHEMA, from: "WHERE seq = NEW.seq)", to: "WHERE 0)" },
 ];
@@ -29,7 +31,7 @@ const mutants: { name: string; file: string; from: string; to: string }[] = [
 async function testMutant({ file, from, to }: (typeof mutants)[number]): Promise<string | null> {
   const dir = mkdtempSync(join(tmpdir(), "queue-mutant-"));
   try {
-    for (const name of ["src", "scripts", "test", "package.json", "tsconfig.json"]) {
+    for (const name of ["src", "scripts", "test", "snapshots", "tools", "package.json", "tsconfig.json"]) {
       cpSync(join(root, name), join(dir, name), { recursive: true });
     }
     symlinkSync(join(root, "node_modules"), join(dir, "node_modules"));

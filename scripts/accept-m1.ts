@@ -59,7 +59,7 @@ try {
   say(`  ${one.id} submits lease ${lost.leaseId} -> ${JSON.stringify(late)}`);
   check("the late result is rejected", !late.accepted && late.reason === "lease_expired");
   const logged = cluster.queue.events().at(-1);
-  check("the rejection is in the event log", logged?.op === "result.reject" && logged.object === `lease:${lost.leaseId}`);
+  check("the rejection is in the event log", logged?.op === "result.reject" && logged.object === `lease:${lost.leaseUid}`);
   if (taken) check(`${two.id}'s result is accepted`, (await two.submit(taken.leaseId)).accepted);
 
   say("\n5. Event log");

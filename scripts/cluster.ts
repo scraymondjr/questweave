@@ -160,19 +160,20 @@ export class Cluster {
 export function audit(queue: Queue): { counts: Record<string, number>; problems: string[] } {
   const counts: Record<string, number> = {};
   const problems: string[] = [];
-  const live = new Map<string, { task: number; expiresAt: number }>();
-  const holder = new Map<number, string>();
-  const done = new Set<number>();
+  // Events name leases and tasks by public uid.
+  const live = new Map<string, { task: string; expiresAt: number }>();
+  const holder = new Map<string, string>();
+  const done = new Set<string>();
   for (const { seq, at, op, object, after } of queue.events()) {
     counts[op] = (counts[op] ?? 0) + 1;
     const data = JSON.parse(after ?? "{}");
     const lease = live.get(object);
     const bad = (what: string) => problems.push(`event #${seq} ${op} ${object}: ${what}`);
     if (op === "lease.grant") {
-      if (holder.has(data.task_id)) bad(`task ${data.task_id} is already held by ${holder.get(data.task_id)}`);
-      if (done.has(data.task_id)) bad(`task ${data.task_id} already has a result`);
-      holder.set(data.task_id, object);
-      live.set(object, { task: data.task_id, expiresAt: data.expires_at });
+      if (holder.has(data.task)) bad(`task ${data.task} is already held by ${holder.get(data.task)}`);
+      if (done.has(data.task)) bad(`task ${data.task} already has a result`);
+      holder.set(data.task, object);
+      live.set(object, { task: data.task, expiresAt: data.expires_at });
     } else if (["lease.heartbeat", "lease.release", "result.accept", "lease.expire"].includes(op)) {
       if (!lease) {
         bad("lease is not live");
