@@ -11,16 +11,15 @@
 // It serves requests; it never opens a connection to a node or to another hub.
 // It asks for two things only: a source it has no copy of, at its publisher, and,
 // with --sign-up, the public list of sign-ups.
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Hub, serveHub } from "../api/index.ts";
-import { publicPage } from "../surfaces/index.ts";
+import { site } from "../site/index.ts";
 import { readAllowList } from "./allow-list.ts";
-import { PROJECT_NAME } from "../name.ts";
 import { flags, need } from "./args.ts";
-import { Board } from "./board.ts";
-import { dataPaths, hasReadings, HUB_POLICY, loadOrCreateKey, loadPlanted, loadPlugin, openEngine, readRules, readSources } from "./engine.ts";
-import { loadEnrolment, PLACES, readSignUps, taken, waiting } from "./enrol.ts";
+import { Board, LIVE_QUESTS } from "./board.ts";
+import { dataPaths, hasReadings, HUB_POLICY, loadOrCreateKey, loadPlanted, loadPlugin, openEngine, readRules, readSources, ROOT } from "./engine.ts";
+import { loadEnrolment, MIN_ACCOUNT_AGE_MS, PLACES, readSignUps, taken, waiting } from "./enrol.ts";
 import { lineUp } from "./quests.ts";
 import { QUEST_LINES, plugin } from "./plugins.ts";
 
@@ -105,16 +104,22 @@ let enrolment = loadEnrolment(signUps);
 if (signUp !== undefined) {
   for (const { person, keys } of Object.values(enrolment.accounts)) if (person) for (const id of keys) hub.enrol(id, person);
 }
-const page = () =>
-  publicPage({
-    name: PROJECT_NAME,
-    lines,
-    quests: board!.view(),
-    hub: hub.id,
-    url: args["public-url"] ?? `http://127.0.0.1:${server.port}`,
-    repository: REPOSITORY,
-    places: signUp === undefined ? null : { taken: taken(enrolment), all: PLACES, waiting: waiting(enrolment) },
-  });
+const api = readFileSync(join(ROOT, "docs/API.md"), "utf8");
+const page = (path: string) =>
+  site(
+    {
+      lines,
+      quests: board!.view(),
+      maxLive: LIVE_QUESTS,
+      minAccountDays: MIN_ACCOUNT_AGE_MS / 86_400_000,
+      hub: hub.id,
+      url: args["public-url"] ?? `http://127.0.0.1:${server.port}`,
+      repository: REPOSITORY,
+      places: signUp === undefined ? null : { taken: taken(enrolment), all: PLACES, waiting: waiting(enrolment) },
+      api,
+    },
+    path,
+  );
 const server = serveHub(hub, { port: Number(args.port ?? 0), host: args.host, callerHeader: args["caller-header"], commonsDir: paths.commons, page: board && page });
 
 console.log(

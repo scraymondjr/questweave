@@ -53,7 +53,8 @@ export interface Plugin {
   /** Keys of those it uses; left out, all of them. */
   sources?: string[];
 }
-const recordsOf = ({ snapshots, sources }: Plugin) => readManifest(join(ROOT, snapshots)).snapshots.filter((record) => sources?.includes(record.key) ?? true);
+/** The records of the pinned sources a plug-in uses. */
+export const recordsOf = ({ snapshots, sources }: Plugin) => readManifest(join(ROOT, snapshots)).snapshots.filter((record) => sources?.includes(record.key) ?? true);
 
 export interface LoadedPlugin {
   cause: LoadedCause;

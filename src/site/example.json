@@ -1,0 +1,74 @@
+{
+ "question": "What must a bank tell its customers about these requests, and when is that notice adequate?",
+ "answer": "The bank must give its customers adequate notice that it is requesting information to verify their identities. Notice is adequate if the bank generally describes the identification requirements of this section and provides it in a manner reasonably designed so the customer can view it, or is otherwise given notice, before the account is opened.",
+ "quotes": [
+  "(i) Customer notice. The CIP must include procedures for providing bank customers with adequate notice that the bank is requesting information to verify their identities.",
+  "(ii) Adequate notice. Notice is adequate if the bank generally describes the identification requirements of this section and provides the notice in a manner reasonably designed to ensure that a customer is able to view the notice, or is otherwise given notice, before opening an account."
+ ],
+ "source": {
+  "title": "31 CFR 1020.220",
+  "url": "https://www.ecfr.gov/api/renderer/v1/content/enhanced/2026-12-23/title-31?part=1020&section=1020.220"
+ },
+ "reviews": [
+  {
+   "model": "claude-haiku-5-5",
+   "answers": {
+    "adds_or_changes": {
+     "answer": "no",
+     "words": [
+      "Notice is adequate if the bank generally describes the identification requirements of this section"
+     ]
+    },
+    "answers_question": {
+     "answer": "yes",
+     "words": [
+      "The bank must give its customers adequate notice that it is requesting information to verify their identities."
+     ]
+    },
+    "limit_unmentioned": {
+     "answer": "no",
+     "words": [
+      "may, by order or regulation, exempt any bank or type of account from the requirements of this section"
+     ]
+    },
+    "supported": {
+     "answer": "yes",
+     "words": [
+      "The CIP must include procedures for providing bank customers with adequate notice that the bank is requesting information to verify their identities.",
+      "Notice is adequate if the bank generally describes the identification requirements of this section and provides the notice in a manner reasonably designed to ensure that a customer is able to view the notice, or is otherwise given notice, before opening an account."
+     ]
+    }
+   }
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "answers": {
+    "adds_or_changes": {
+     "answer": "no",
+     "words": [
+      "The CIP must include procedures for providing bank customers with adequate notice that the bank is requesting information to verify their identities."
+     ]
+    },
+    "answers_question": {
+     "answer": "yes",
+     "words": [
+      "The bank must give its customers adequate notice that it is requesting information to verify their identities."
+     ]
+    },
+    "limit_unmentioned": {
+     "answer": "no",
+     "words": [
+      "The appropriate Federal functional regulator, with the concurrence of the Secretary, may, by order or regulation, exempt any bank or type of account from the requirements of this section."
+     ]
+    },
+    "supported": {
+     "answer": "yes",
+     "words": [
+      "The CIP must include procedures for providing bank customers with adequate notice that the bank is requesting information to verify their identities.",
+      "Notice is adequate if the bank generally describes the identification requirements of this section and provides the notice in a manner reasonably designed to ensure that a customer is able to view the notice, or is otherwise given notice, before opening an account."
+     ]
+    }
+   }
+  }
+ ]
+}

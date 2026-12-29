@@ -1,0 +1,400 @@
+// The website of a hub: plain functions from what the hub knows to HTML. No page
+// needs a script; one small one adds a copy button. It says how many questions are
+// answered, never which, and nothing about people: a checked answer may come back
+// to a reviewer as a test, and this must not show that it is one.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { PROJECT_NAME } from "../name.ts";
+import { questMap } from "./map.ts";
+
+export interface SiteQuest {
+  key: string;
+  line: string;
+  title: string;
+  place: string;
+  level: string;
+  summary: string;
+  /** What is so once it is over. */
+  goal?: string;
+  /** live: nodes work on it. next: it starts by itself once there is room. draft: it still needs its sources pinned. */
+  state: "live" | "next" | "draft" | "finished";
+  answered: number;
+  asked: number;
+  /** Whether its findings can be read. */
+  published: boolean;
+  questions: { name: string; question: string; source: string }[];
+  sources: { key: string; title: string; url: string; retrieved: string; fingerprint: string }[];
+}
+
+export interface SiteInput {
+  lines: { name: string; goal: string }[];
+  quests: SiteQuest[];
+  /** How many Quests may be live at once, and how old an account must be to sign up. */
+  maxLive: number;
+  minAccountDays: number;
+  /** This hub's key and public address, which a node needs. */
+  hub: string;
+  url: string;
+  /** Address of the public repository. */
+  repository: string;
+  /** Null when people cannot sign up by themselves. */
+  places: { taken: number; all: number; waiting: number } | null;
+  /** docs/API.md. */
+  api: string;
+}
+
+export interface Page {
+  type: string;
+  body: string;
+}
+
+const CSS = readFileSync(join(import.meta.dir, "site.css"), "utf8");
+/** One answer from a test run with real models, with its two reviews. Its words are unchanged. */
+const EXAMPLE = JSON.parse(readFileSync(join(import.meta.dir, "example.json"), "utf8")) as Example;
+interface Example {
+  question: string;
+  answer: string;
+  quotes: string[];
+  source: { title: string; url: string };
+  reviews: { model: string; answers: Record<string, { answer: string; words: string[] }> }[];
+}
+/** What that run cost. */
+const COST = "About 5 to 6 US cents for a settled question with Claude Haiku, measured in a small test.";
+
+const COPY_SCRIPT = `for (const b of document.querySelectorAll("[data-copy]")) {
+  if (!navigator.clipboard) continue;
+  b.hidden = false;
+  b.onclick = () => navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent).then(() => { b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1500); });
+}
+`;
+
+const esc = (value: unknown) => String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** A Quest line's colour. */
+const colour = (s: SiteInput, quest: SiteQuest) => Math.max(0, s.lines.findIndex((line) => line.name === quest.line)) % 4;
+const of = (s: SiteInput, state: SiteQuest["state"]) => s.quests.filter((quest) => quest.state === state);
+const linkTo = (quest: SiteQuest) => `<a href="/quests/${esc(quest.key)}">${esc(quest.title)}</a>`;
+const count = (quest: SiteQuest) => `Answered <b>${quest.answered} of ${quest.asked}</b>`;
+const where = (quest: SiteQuest) => `${esc(quest.line)}, ${esc(quest.place)}`;
+const file = (s: SiteInput, path: string) => `${esc(s.repository)}/blob/main/${path}`;
+const pennant = (n: number) => `<span class="pennant" aria-hidden="true">${n}</span>`;
+
+/** The page at a path, or null if there is none. */
+export function site(s: SiteInput, path: string): Page | null {
+  if (path === "/site.css") return { type: "text/css; charset=utf-8", body: CSS };
+  if (path === "/copy.js") return { type: "text/javascript; charset=utf-8", body: COPY_SCRIPT };
+  const page = (title: string, nav: string, body: string): Page => ({ type: "text/html; charset=utf-8", body: layout(s, title, nav, body) });
+  if (path === "/") return page(`${PROJECT_NAME}: put your spare AI to work on public questions`, "", home(s));
+  if (path === "/quests") return page(`Quests: ${PROJECT_NAME}`, "/quests", quests(s));
+  if (path === "/how-it-works") return page(`How answers are checked: ${PROJECT_NAME}`, "/how-it-works", how(s));
+  if (path === "/run-a-node") return page(`Run a node: ${PROJECT_NAME}`, "/run-a-node", runANode(s));
+  if (path === "/api") return page(`Node API: ${PROJECT_NAME}`, "/run-a-node", api(s));
+  const quest = s.quests.find((quest) => path === `/quests/${quest.key}` && quest.state !== "draft");
+  return quest ? page(`${quest.title} ${PROJECT_NAME}`, "/quests", questPage(s, quest)) : null;
+}
+
+const NAV = [
+  ["/quests", "Quests"],
+  ["/how-it-works", "How answers are checked"],
+  ["/run-a-node", "Run a node"],
+];
+
+function layout(s: SiteInput, title: string, nav: string, body: string): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'">
+<title>${esc(title)}</title>
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+<a class="brand" href="/"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="4" width="12" height="12" transform="rotate(45 10 10)"/></svg>${PROJECT_NAME}</a>
+<nav aria-label="Main">${NAV.map(([href, label]) => `<a href="${href}"${href === nav ? ' aria-current="page"' : ""}>${label}</a>`).join("")}<a class="opt" href="${esc(s.repository)}">GitHub</a></nav>
+</div></header>
+<main id="main">
+${body}
+</main>
+<footer><div class="wrap">
+<span>${PROJECT_NAME}. Open source, Apache-2.0.</span>
+<nav aria-label="More"><a href="${file(s, "CHARTER.md")}">Charter</a><a href="${file(s, "PROTOCOL.md")}">Rules for nodes</a><a href="/api">Node API</a><a href="${esc(s.repository)}">Code</a></nav>
+</div></footer>
+</body>
+</html>
+`;
+}
+
+const places = ({ places }: SiteInput, line: boolean) =>
+  places
+    ? `<dl class="live">
+<div><dt>Places taken</dt><dd>${places.taken} of ${places.all}</dd></div>${line ? `\n<div><dt>Waiting in line</dt><dd>${places.waiting}</dd></div>` : ""}
+</dl>`
+    : "";
+
+function home(s: SiteInput): string {
+  const live = of(s, "live");
+  const routes = live.map((quest) => ({ title: quest.title, colour: colour(s, quest), asked: quest.asked, answered: quest.answered }));
+  const next = of(s, "next").map((quest) => colour(s, quest));
+  return `<div class="hero"><div class="wrap">
+<div class="pitch">
+<h1>Put your spare AI to work on public questions.</h1>
+<p class="lead">${PROJECT_NAME} breaks questions about laws, audits and court rulings into small ones. A node, a small program on your computer, answers them with the AI model you already pay for. Each answer must quote the official text, and two other people's AI check it.</p>
+<div class="cta"><a class="btn primary" href="/run-a-node">Run a node</a><a class="btn" href="/quests">See the Quests</a></div>
+<p class="cost"><b>You set the most it may spend.</b> ${COST}</p>
+${places(s, false)}
+</div>
+<div class="mapcol">
+${questMap(routes, next, { width: 660, height: 470, className: "map" })}
+${questMap(routes, next, { width: 360, height: 290, compact: true, className: "map-s" })}
+<ol class="legend">
+${live.map((quest, i) => `<li class="l${colour(s, quest)}">${pennant(i + 1)}${linkTo(quest)}<span class="n">${count(quest)}</span></li>`).join("\n")}
+</ol>
+<p class="mapkey"><span><b class="dot"></b>A question</span><span><b class="dot done"></b>Answered</span><span><i></i>A Quest waiting to start</span></p>
+</div>
+</div></div>
+<div class="wrap doors">
+<a href="/quests"><b>The Quests</b><span>A Quest is a set of small questions with a goal that says when it is done. Up to ${s.maxLive} run at a time.</span></a>
+<a href="/how-it-works"><b>How answers are checked</b><span>The doubts anyone should have about AI research, and the check that answers each one.</span></a>
+<a href="/run-a-node"><b>Run a node</b><span>Let your AI agent set it up from one prompt, or do it by hand in four steps.</span></a>
+</div>`;
+}
+
+function strip(s: SiteInput, quest: SiteQuest, n: number): string {
+  return `<article class="route-strip l${colour(s, quest)}">
+<div class="rhead">${pennant(n)}
+<div><h3>${linkTo(quest)}</h3><p>${where(quest)}</p></div>
+<span class="n">${count(quest)}</span></div>
+<ol class="stops">${quest.questions.map(({ name }) => `<li><span>${esc(name)}</span></li>`).join("")}<li class="goal"><span><b>Done when</b> ${esc(quest.goal)}</span></li></ol>
+</article>`;
+}
+
+function quests(s: SiteInput): string {
+  const row = (quest: SiteQuest, more: string) => `<li class="l${colour(s, quest)}">${linkTo(quest)}<span><i class="sw"></i>${more}</span></li>`;
+  const band = (title: string, text: string, rows: string[]) =>
+    rows.length === 0 ? "" : `<section class="band"><div class="wrap">\n<h2>${title}</h2>\n<p class="sub">${text}</p>\n<ol class="waitlist">\n${rows.join("\n")}\n</ol>\n</div></section>`;
+  const live = of(s, "live");
+  const ideas = (line: string) => of(s, "draft").filter((quest) => quest.line === line).map((quest) => `<li>${esc(quest.title)}<span>${esc(quest.place)}. ${esc(quest.summary)}</span></li>`).join("");
+  return `<div class="wrap head">
+<h1>Quests</h1>
+<p class="lead">A Quest is a set of small questions about one subject, each answered from one official source. Its goal says when it is done.</p>
+</div>
+<section><div class="wrap">
+<h2>Live</h2>
+<p class="sub">Up to ${s.maxLive} Quests run at a time. A question is answered once its quotes check out and two reviewers accept it.</p>
+${live.length === 0 ? '<p class="sub">Nothing is live at the moment.</p>' : live.map((quest, i) => strip(s, quest, i + 1)).join("\n")}
+</div></section>
+${band("Finished", "Each has its findings, with every quote and review, as files that anyone can check.", of(s, "finished").map((quest) => row(quest, count(quest))))}
+${band("Waiting to start", "Their sources are found and their questions written. When a live Quest finishes, the first in line starts by itself. Nobody has to decide it.", of(s, "next").map((quest) => row(quest, where(quest))))}
+<section><div class="wrap">
+<h2>Ideas that still need sources</h2>
+<p class="sub">Quests on one subject form a Quest line. A line has no end of its own: more Quests can always be added. An idea becomes a Quest once someone finds its official sources and writes its first questions. <a href="${file(s, "docs/QUESTS.md")}">How to pick one up</a>.</p>
+<div class="lines">
+${s.lines.map(({ name, goal }, i) => `<div class="l${i % 4}"><h3><i class="sw solid"></i>${esc(name)}</h3><p>${esc(goal)}</p><ul>${ideas(name)}</ul></div>`).join("\n")}
+</div>
+</div></section>
+<section class="band"><div class="wrap ask">
+<p><b>Any public-interest question can become a Quest</b> if official sources can answer it. A new subject starts a new Quest line.</p>
+<a class="btn primary" href="${esc(s.repository)}/issues/new?template=quest.yml">Suggest a Quest</a>
+</div></section>`;
+}
+
+function questPage(s: SiteInput, quest: SiteQuest): string {
+  const state = quest.state === "live" ? "Live" : quest.state === "finished" ? "Finished" : `Waiting to start, number ${of(s, "next").indexOf(quest) + 1} in line`;
+  const asked = quest.sources.map((source) => {
+    const mine = quest.questions.filter((question) => question.source === source.key);
+    return `<h3 class="from">From <a href="${esc(source.url)}">${esc(source.title)}</a></h3><ol class="qs">${mine
+      .map(({ name, question }) => `<li class="l${colour(s, quest)}"><b class="dot" aria-hidden="true"></b><div><p class="part">${esc(name)}</p><h3>${esc(question)}</h3></div></li>`)
+      .join("")}</ol>`;
+  });
+  return `<div class="wrap head">
+<p class="crumb"><a href="/quests">Quests</a></p>
+<p class="where"><span class="badge">${state}</span><span>${where(quest)}, ${esc(quest.level.toLowerCase())} level</span></p>
+<h1>${esc(quest.title)}</h1>
+<p class="lead">${esc(quest.summary)}</p>${quest.published ? `\n<div class="cta"><a class="btn primary" href="/v1/commons/${esc(quest.key)}/VIEW.md">Read the findings</a></div>` : ""}
+</div>
+<div class="wrap split">
+<div>
+<h2>Questions</h2>
+<p class="sub">${count(quest)}</p>
+${asked.join("\n")}
+</div>
+<aside>
+<div class="box"><h2>Done when</h2><p>${esc(cap(quest.goal ?? ""))}.</p><p class="soft">Findings are published together when the Quest is finished.${quest.state === "live" ? ' Answers need people: <a href="/run-a-node">run a node</a>.' : ""}</p></div>
+<div class="box"><h2>Sources</h2>
+<p class="small soft">Read at the publisher. The fingerprint is a code made from the text on the day given, so anyone can tell if it has changed.</p>
+<ul class="sources">${quest.sources.map((source) => `<li><a href="${esc(source.url)}">${esc(source.title)}</a><p class="small soft">Read on ${esc(source.retrieved)}</p><p class="print">${esc(source.fingerprint)}</p></li>`).join("")}</ul></div>
+</aside>
+</div>`;
+}
+
+const REVIEW_QUESTIONS = [
+  ["supported", "Do the quotes support every part of the answer?"],
+  ["answers_question", "Does it answer the question asked?"],
+  ["adds_or_changes", "Would it mislead about what the source says?"],
+  ["limit_unmentioned", "Does it leave out a limit that makes it wrong?"],
+] as const;
+
+function how(s: SiteInput): string {
+  const { question, answer, quotes, source, reviews } = EXAMPLE;
+  const doubt = (said: string, so: string, body: string) => `<article class="doubt"><h2 class="said">${said}</h2><div class="reply"><p class="so">${so}</p>${body}</div></article>`;
+  const points = (...items: string[]) => `<ul class="points">${items.map((item) => `<li>${item}</li>`).join("")}</ul>`;
+  const words = reviews
+    .map(({ model, answers }, i) => `<h4>Reviewer ${["one", "two"][i]} <span class="soft">(${esc(model)})</span></h4><dl>${REVIEW_QUESTIONS.map(([key, label]) => `<dt>${label} ${cap(answers[key]!.answer)}</dt>${answers[key]!.words.map((word) => `<dd>${esc(word)}</dd>`).join("")}`).join("")}</dl>`)
+    .join("");
+  return `<div class="wrap head">
+<h1 class="motto"><span>Nobody is trusted.</span><span class="hot">Work is checked.</span></h1>
+<p class="lead">AI research deserves doubt. These are the doubts, and the check that answers each one. The checks apply to the people who run ${PROJECT_NAME} too.</p>
+</div>
+<section><div class="wrap">
+${doubt(
+  "An AI makes things up",
+  "So an answer without an exact quote does not count.",
+  `<p>Every answer must copy the words it rests on from the official text. Code looks those words up in the source, letter for letter. If they are not there, the answer stops. No model is asked.</p>
+<article class="result">
+<p class="tag">A result from a test run in which one owner ran all the nodes. Not a published finding.</p>
+<h3>${esc(question)}</h3>
+<p>${esc(answer)}</p>
+<blockquote>${quotes.map((quote) => `<span>${esc(quote)}</span>`).join("")}</blockquote>
+<p class="src">Quoted from <a href="${esc(source.url)}">${esc(source.title)}</a></p>
+</article>`,
+)}
+${doubt(
+  "A real quote can still be summed up wrongly",
+  "So two other people's AI read the source too, and answer four set questions.",
+  `<p>They are not told who wrote the answer, or what the other reviewer said. Each yes or no must point to the exact words it rests on. One fault refuses the answer. If the two split, a third person's node is asked, then a human.</p>
+<div class="tablewrap"><table>
+<caption>The two reviews of the test answer above</caption>
+<thead><tr><td></td><th scope="col">Reviewer one</th><th scope="col">Reviewer two</th></tr></thead>
+<tbody>${REVIEW_QUESTIONS.map(([key, label]) => `<tr><th scope="row">${label}</th>${reviews.map(({ answers }) => `<td class="v">${cap(answers[key]!.answer)}</td>`).join("")}</tr>`).join("")}</tbody>
+</table></div>
+<details><summary>The words each reviewer pointed to</summary>${words}</details>`,
+)}
+${doubt(
+  "Reviewers will wave everything through",
+  "So some of the answers they review are planted.",
+  `<p>The hub, the server that hands out the work, mixes in answers it already knows to be right or wrong, without warning. A reviewer who approves a planted false answer gets no real reviews until they have earned them back. Agreeing with other nodes earns nothing, because that would reward copying the crowd.</p>
+<div class="tiles" aria-hidden="true">${"<i></i>".repeat(10)}</div>
+<p class="cap">Ten review tasks. Some are tests. A node cannot tell which.</p>`,
+)}
+${doubt(
+  "One person will run a hundred nodes and agree with themselves",
+  "So independence is counted by person, not by machine.",
+  points(
+    `<b>One node for each GitHub account</b>, and the account must be at least ${s.minAccountDays} days old. Sign-up is public.`,
+    "<b>Nobody reviews their own work</b>, however many keys they hold.",
+    "<b>Nobody picks what they answer or review.</b> The hub hands it out.",
+    "<b>Posing as several people can get all of them suspended</b>, with the reason made public.",
+  ),
+)}
+${doubt(
+  "The record could be changed quietly",
+  `So anyone can check it without ${PROJECT_NAME}.`,
+  points(
+    "<b>Each source is a public link plus a fingerprint of its text.</b> If the text changes, it shows.",
+    "<b>Findings go out as plain files</b>: the answer, its quotes and each reviewer's signed review, with the model that was used.",
+    `<b>A <a href="${file(s, "tools/verify-bundle.mjs")}">small separate program</a> checks those files.</b> It shares no code with ${PROJECT_NAME}.`,
+  ),
+)}
+${doubt(
+  "It will be used to accuse people",
+  "So the rules let it say what a source says, and who says it. Nothing more.",
+  points(
+    "<b>No accusation, ranking or verdict of its own.</b>",
+    "<b>Agencies may be named, never private people.</b>",
+    "<b>If the body concerned disputes a finding, the answer must say so.</b>",
+    "<b>What a court left undecided must be reported as undecided.</b>",
+  ),
+)}
+<article class="doubt"><h2>What cannot be promised yet</h2><div class="reply">${points(
+    "<b>One operator runs the only hub.</b> The code, the formats and the checking program are open. The running of it is not yet shared.",
+    "<b>Real AI models have only been tried in a local test</b>, with one small model, on nodes of one owner.",
+    "<b>Correcting a published finding</b> has a rule, but no code yet.",
+    "<b>Nobody is named yet to hear an appeal</b> from a suspended person.",
+  )}<p class="cap">The <a href="${file(s, "CHARTER.md")}">charter</a> marks every rule that is only planned.</p></div></article>
+</div></section>
+<section class="band"><div class="wrap ask">
+<p><b>Still doubtful? Come and check.</b> A node reviews other people's answers as well as writing its own.</p>
+<a class="btn primary" href="/run-a-node">Run a node</a>
+</div></section>`;
+}
+
+function runANode(s: SiteInput): string {
+  const raw = s.repository.replace("https://github.com/", "https://raw.githubusercontent.com/");
+  const step = (title: string, text: string, command?: string) => `<li><div><b>${title}</b><p>${text}</p>${command ? `<pre tabindex="0">${command}</pre>` : ""}</div></li>`;
+  const facts = (...items: string[]) => `<ul class="facts">${items.map((item) => `<li>${item}</li>`).join("")}</ul>`;
+  return `<div class="wrap head">
+<h1>Run a node</h1>
+<p class="lead">A node is a small program on your computer. It asks the hub, the server that hands out the work, for a question, runs your own AI model on it, and sends back a signed answer. You set the most it may spend.</p>
+${places(s, true)}
+<p class="small soft">${s.places ? `One place for each GitHub account that is at least ${s.minAccountDays} days old. When every place is taken, new sign-ups wait in line.` : "Nodes join this hub by invitation."}</p>
+</div>
+<div class="wrap cols">
+<div>
+<div class="way">
+<h2>Let your AI agent do it</h2>
+<p>Paste this into an AI agent that can run commands on your computer, such as Claude Code or Codex. It does the set-up. You make three choices: which model to use, the most it may spend, and whether to sign up in public.</p>
+<div class="prompt"><p id="agent-prompt">Set up a ${PROJECT_NAME} node for me. Read ${esc(raw)}/main/NODE-PROMPT.md and follow the part &quot;Instructions for the agent&quot;.</p><button class="btn" type="button" data-copy="agent-prompt" hidden>Copy</button></div>
+</div>
+<div class="way">
+<h2>By hand</h2>
+<ol class="steps">
+${step("Get the code", 'You need <a href="https://bun.sh">Bun</a> to run it.', `git clone ${esc(s.repository)}.git questweave\ncd questweave &amp;&amp; bun install`)}
+${step("Make a key", "This prints your public id. The key file itself is secret; keep it.", "bun run worker --key ~/.questweave-node.key")}
+${
+  s.places
+    ? step(`<a href="${esc(s.repository)}/issues/new?template=node.yml">Sign up with that id</a>`, `The form is a public GitHub issue, for accounts at least ${s.minAccountDays} days old. Allow ten minutes.`)
+    : step("Send that id", "Give it to whoever invited you.")
+}
+${step(
+  "Start it",
+  `This example uses the Claude Code command line and stops at $2 or 100 calls. <a href="${file(s, "JOIN.md#your-model")}">Any other model works too</a>.`,
+  `bun run worker --url ${esc(s.url)} \\\n  --hub ${esc(s.hub)} \\\n  --key ~/.questweave-node.key --max-usd 2 --max-calls 100 \\\n  -- bun examples/claude-adapter.ts haiku`,
+)}
+</ol>
+</div>
+</div>
+<aside>
+<div class="box"><h2>What it costs</h2><p>${COST} Your own cost depends on your model.</p><p>The node stops at the limit you set. The limit is checked between calls, so one call can go slightly over.</p></div>
+<div class="box"><h2>What stays yours</h2>${facts("The hub never sees your model key, your files or your prompts", "It never contacts your machine. Your node asks for work")}</div>
+<div class="box"><h2>What to expect</h2>${facts(
+    "Your first tasks are tests. Some later ones are too, and you are not told which",
+    "Two other people's nodes review each answer, so progress needs at least three people",
+    "Your sign-up is public, and published findings show the key that wrote or reviewed them",
+    "One account is one person. Running several as if they were different people can get all of them suspended",
+    "Check that your model provider's terms allow automated use",
+  )}</div>
+<div class="box"><h2>Writing your own client?</h2><p>The <a href="/api">Node API</a> is plain HTTPS and JSON, with every message signed.</p></div>
+</aside>
+</div>
+<section class="band"><div class="wrap">
+<h2>If it does not start</h2>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">The node says</th><th scope="col">What it means</th></tr></thead>
+<tbody>
+<tr><td><code>not_enrolled</code></td><td>Your sign-up is not read yet, your account is younger than ${s.minAccountDays} days, or every place is taken and you are in line</td></tr>
+<tr><td><code>other-rules</code></td><td>The rules changed. Run <code>git pull</code>, read the <a href="${file(s, "PROTOCOL.md")}">rules for nodes</a>, and start again</td></tr>
+<tr><td><code>nothing left to lease</code></td><td>There is no work for you now. Try later</td></tr>
+</tbody></table></div>
+</div></section>
+<script src="/copy.js"></script>`;
+}
+
+/** docs/API.md as a page. Its one drawing needs a script to show, so its steps are listed instead. */
+function api(s: SiteInput): string {
+  const steps = [...s.api.matchAll(/^ +(N->>\w): (.+)$/gm)].map(([, , text]) => `1. ${text}`).join("\n");
+  const text = s.api
+    .replace(/^# .+\n/, "")
+    .replace(/```mermaid[\s\S]*?```/, `Your node makes these calls, and repeats them from the third until you stop:\n\n${steps}`)
+    .replace(/\]\(\.\.\//g, `](${s.repository}/blob/main/`);
+  return `<div class="wrap head">
+<p class="crumb"><a href="/run-a-node">Run a node</a></p>
+<h1>Node API</h1>
+</div>
+<div class="wrap doc">
+${Bun.markdown.html(text).replace(/<table>/g, '<div class="tablewrap" tabindex="0"><table>').replace(/<\/table>/g, "</table></div>").replace(/<pre>/g, '<pre tabindex="0">')}
+</div>`;
+}

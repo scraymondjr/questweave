@@ -8,8 +8,9 @@ import { join } from "node:path";
 import { MAX_TASKS_PER_TEMPLATE, templateGroup } from "../allocation/index.ts";
 import type { Quest } from "../charter/index.ts";
 import { type KeyPair, starters } from "../protocol/index.ts";
-import { exportBundle, type PublicQuest } from "../surfaces/index.ts";
-import { type Engine, type LoadedPlugin, loadPlugin, type Plugin, readSources } from "./engine.ts";
+import type { SiteQuest } from "../site/index.ts";
+import { exportBundle } from "../surfaces/index.ts";
+import { type Engine, type LoadedPlugin, loadPlugin, type Plugin, readSources, recordsOf } from "./engine.ts";
 
 export const LIVE_QUESTS = 3;
 /** A Quest whose questions are answered stays open this long after the last piece of work, so that people can still ask what comes next. */
@@ -22,6 +23,8 @@ export const RETRY_MS = 3_600_000;
 export class Board {
   private readonly loaded = new Map<string, number>();
   private readonly retryAt = new Map<string, number>();
+  /** What each Quest asks, and of which sources. */
+  private readonly asks: Map<string, Pick<SiteQuest, "questions" | "sources">>;
 
   constructor(
     private readonly engine: Engine,
@@ -32,6 +35,7 @@ export class Board {
   ) {
     const known = new Set(quests.map((quest) => quest.key));
     if (known.size !== quests.length) throw new Error("two quests have the same key");
+    this.asks = new Map(quests.map((quest) => [quest.key, asksOf(quest)]));
   }
 
   /** Publishes what is finished and starts what there is room for. */
@@ -52,14 +56,14 @@ export class Board {
 
   live = (): number[] => [...this.loaded.values()].filter((causeId) => !this.finished(causeId));
 
-  /** What the public page shows. Nothing in it says which reviews are tests. */
-  view(): PublicQuest[] {
+  /** What the website shows. Nothing in it says which questions are answered: an answer may come back as a test. */
+  view(): SiteQuest[] {
     return this.quests.map(({ key, line, title, place, level, summary, goal, plugin }) => {
       const causeId = this.loaded.get(key);
       const state = causeId === undefined ? (plugin ? "next" : "draft") : this.finished(causeId) ? "finished" : "live";
       const [progress] = causeId === undefined ? [] : this.engine.allocator.progress(causeId);
       const asked = progress?.total ?? plugin?.config.templates?.length ?? 0;
-      return { key, line, title, place, level, summary, goal, state, answered: progress?.done ?? 0, asked, published: existsSync(join(this.commonsDir, key)) };
+      return { key, line, title, place, level, summary, goal, state, answered: progress?.done ?? 0, asked, published: existsSync(join(this.commonsDir, key)), ...this.asks.get(key)! };
     });
   }
 
@@ -105,6 +109,15 @@ export class Board {
       .get(causeId)!;
     return store.clock() - (at ?? 0) >= QUIET_MS;
   }
+}
+
+function asksOf({ plugin }: Quest): Pick<SiteQuest, "questions" | "sources"> {
+  if (!plugin) return { questions: [], sources: [] };
+  const names = new Map(plugin.config.deliverables.flatMap(({ parts }) => parts.map((part) => [part.key, part.name])));
+  return {
+    questions: (plugin.config.templates ?? []).map(({ parts, source, params }) => ({ name: names.get(parts[0]!)!, question: String(params?.question), source: source! })),
+    sources: recordsOf(plugin).map(({ key, title, url, retrieved_at, text_sha256 }) => ({ key, title, url, retrieved: retrieved_at.slice(0, 10), fingerprint: text_sha256 })),
+  };
 }
 
 /** Gives the hub tests made from the cause's own sources, so that no person has to write or confirm any. Throws if there are too few to tell people apart. */

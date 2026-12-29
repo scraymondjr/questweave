@@ -79,7 +79,7 @@ The full command list is in [AGENTS.md](AGENTS.md).
 - An allow-list that ties keys to pseudonymous people, and operator commands to pause, suspend, reinstate and record appeals.
 - Signed bundle export and import, with each reviewer's signed answer, and a standalone bundle verifier ([tools/verify-bundle.mjs](tools/verify-bundle.mjs)).
 - Two Quest lines, [KYC and privacy and CitizenDOGE](docs/QUESTS.md), with at most three Quests live at a time and the rest waiting. Also a longer KYC report plug-in, partly built, and a small `fixture`.
-- A public page, sign-up through a public issue, and request limits, for a hub that others can reach.
+- A [website](src/site/site.ts) served by the hub, sign-up through a public issue, and request limits, for a hub that others can reach.
 
 Not there yet:
 

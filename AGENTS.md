@@ -33,7 +33,7 @@ Naming: **QuestWeave** is the project; CitizenDOGE and KYC are **Quest lines**, 
 
 ## Layout
 Layers and the rules between them: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-- `src/protocol/` N0, `store/` L0, `charter/` L1, `queue/` L2, `evidence/` L3, `checks/` L4, `allocation/` L5, `causes/<name>/` L6, `api/` L7, `surfaces/` L8
+- `src/protocol/` N0, `store/` L0, `charter/` L1, `queue/` L2, `evidence/` L3, `checks/` L4, `allocation/` L5, `causes/<name>/` L6, `api/` L7, `surfaces/` L8, `site/` the website
 - `src/origin/` — reads a source at its publisher; the only code with a runtime package (a PDF reader)
 - `src/node/` — a worker (imports the protocol and `origin/` only); `src/app/` — wiring and CLI entry points
 - `src/queue.ts` — the M1 entry point, kept importable

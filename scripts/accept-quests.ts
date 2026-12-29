@@ -42,7 +42,7 @@ try {
   }));
   check("every worker stopped because nothing was left to do", codes.every((code) => code === 0));
   const page = await (await fetch(ready.url)).text();
-  const answered = [...page.matchAll(/(\d+) of (\d+) questions answered/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  const answered = [...page.matchAll(/Answered <b>(\d+) of (\d+)</g)].map((m) => [Number(m[1]), Number(m[2])]);
   const asked = ready.live.map((key) => PLUGINS[key]!.config.templates!.length);
   check(`every question of the live quests is answered, with no test written by a person: ${answered.map(([a, b]) => `${a}/${b}`).join(", ")}`, answered.length === 3 && answered.every(([a, b], i) => a === b && b === asked[i]));
   const claims = await (await fetch(`${ready.url}/v1/claims`)).text();

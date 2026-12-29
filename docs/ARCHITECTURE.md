@@ -29,6 +29,7 @@ One folder per layer under `src/`. A layer may import only the layers listed for
 | L6 | `causes/<name>/` | A cause plug-in: one config object. **Type imports only**, from L1, L3, L4 | types of L1, L3, L4 |
 | L7 | `api/` | The hub: verifies signed requests, routes them, signs replies; the HTTP server | L0–L5, N0 |
 | L8 | `surfaces/` | Read-only outputs: the commons bundle, its README and Markdown view, metrics from the log | L0, L3, N0 |
+| — | `site/` | The website: Quests, how answers are checked, running a node, and the API from [API.md](API.md). It knows only what the hub passes it, and shows how many questions are answered, never which | — |
 | — | `origin/` | Reads a source at its publisher and checks its text against the pinned hash | N0 |
 | — | `node/` | A worker: HTTP client, scripted work, and work done by a contributor's own model command. Imports no hub code, as a stranger would | N0, `origin/` |
 | — | `app/` | Composition root: wires layers, loads plug-ins, CLI entry points (`hub-main`, `admin`) | everything |

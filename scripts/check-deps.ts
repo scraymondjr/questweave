@@ -20,9 +20,10 @@ const MAY_IMPORT: Record<string, string[]> = {
   causes: ["charter", "evidence", "checks"], //                           L6 (types only)
   api: ["store", "charter", "queue", "evidence", "checks", "allocation", "protocol"], // L7
   surfaces: ["store", "evidence", "protocol"], //                         L8 (read-only)
+  site: ["name.ts"], //                                                   outside: the website, which is only told what to show
   origin: ["protocol"], //                                                outside: reading a source at its publisher
   node: ["protocol", "origin"], //                                        outside: a worker
-  app: ["protocol", "store", "charter", "queue", "evidence", "checks", "allocation", "causes", "api", "surfaces", "node", "origin", "name.ts"], // composition root
+  app: ["protocol", "store", "charter", "queue", "evidence", "checks", "allocation", "causes", "api", "surfaces", "site", "node", "origin", "name.ts"], // composition root
   "queue.ts": ["store", "charter", "queue"], //                           the M1 entry point
   "name.ts": [],
 };
@@ -34,6 +35,7 @@ const BUILTINS: Record<string, string[]> = {
   evidence: ["node:fs", "node:path"],
   api: ["node:fs", "node:path"],
   surfaces: ["node:fs", "node:path"],
+  site: ["node:fs", "node:path"],
   origin: ["node:fs", "node:path", "unpdf"],
   node: ["node:fs", "node:crypto"],
   app: ["node:fs", "node:path", "bun:sqlite"],
@@ -146,6 +148,7 @@ const PROBES: { name: string; file: string; add: string; expect: string }[] = [
   { name: "a domain term in the core (KYC)", file: "queue/queue.ts", add: "// KYC tasks go first", expect: 'domain term "KYC"' },
   { name: "a domain term in the core (Fourth Amendment)", file: "evidence/evidence.ts", add: 'const topic = "Fourth Amendment";', expect: "domain term" },
   { name: "a domain term in the core (vendor)", file: "protocol/table.ts", add: "// one total per vendor", expect: 'domain term "vendor"' },
+  { name: "the website reaching into the hub", file: "site/site.ts", add: 'import type { Store } from "../store/index.ts";', expect: "imports store" },
   { name: "a runtime package dependency", file: "api/server.ts", add: 'import express from "express";', expect: "imports express" },
 ];
 

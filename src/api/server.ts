@@ -15,8 +15,8 @@ export interface ServerOptions {
   host?: string;
   /** Header in which a proxy in front of the hub names the caller. Set it only behind one: otherwise a caller could make it up. */
   callerHeader?: string;
-  /** The page people see, or left out for none. */
-  page?: () => string;
+  /** The website: the page at a path, or null if there is none. Left out, there is no website. */
+  page?: (path: string) => { type: string; body: string } | null;
 }
 
 /** Requests one address may make in a minute, on a hub that others can reach. A worker makes one every few seconds, and several may share an address. */
@@ -56,8 +56,10 @@ export function serveHub(hub: Hub, options: ServerOptions): ReturnType<typeof Bu
       const path = new URL(request.url).pathname;
       const caller = (options.callerHeader && request.headers.get(options.callerHeader)) || server.requestIP(request)?.address || "unknown";
       if (open && callers.add(caller) > REQUESTS_PER_MINUTE) return json(429, { error: "too_many_requests" });
-      if (path === "/" && request.method === "GET" && options.page) return new Response(options.page(), { headers: { "content-type": "text/html; charset=utf-8" } });
-      if (!path.startsWith("/v1/")) return json(404, { error: "not_found" });
+      if (!path.startsWith("/v1/")) {
+        const page = request.method === "GET" && options.page?.(path);
+        return page ? new Response(page.body, { headers: { "content-type": page.type, "cache-control": "max-age=60" } }) : json(404, { error: "not_found" });
+      }
       const rest = path.slice(4);
       try {
         if (request.method === "GET") return get(hub, rest, options);

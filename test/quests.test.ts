@@ -14,7 +14,7 @@ import type { Quest } from "../src/charter/index.ts";
 import { readManifest } from "../src/evidence/index.ts";
 import { checkersFor, claimProblem, contentId, generateKeyPair, READING_REVIEW, type ReadingAnswers, readingReviewBody, runChecker, seal, starters } from "../src/protocol/index.ts";
 import { HubClient } from "../src/node/client.ts";
-import { publicPage } from "../src/surfaces/index.ts";
+import { site } from "../src/site/index.ts";
 import * as fixture from "../src/causes/fixture/index.ts";
 import { type Leased, ops, type TestNode, type World, world } from "./helpers.ts";
 
@@ -247,15 +247,29 @@ test("a worker told that there are too many requests waits, signs afresh and get
 });
 
 
-test("the page shows quests as text, and strangers cannot fill the log or flood the hub", async () => {
+test("the website shows quests as text and its links work, and strangers cannot fill the log or flood the hub", async () => {
   const { w, board } = await garden(join(tmp, "page"));
-  const page = () => publicPage({ name: "Gardens", lines: [], quests: board.view(), hub: w.key.id, url: "http://x", repository: "https://example.org/r", places: { taken: 1, all: 25, waiting: 0 } });
+  const api = readFileSync(join(ROOT, "docs/API.md"), "utf8");
+  const page = (path: string) =>
+    site({ lines: [{ name: "Gardens", goal: "Grow" }], quests: board.view(), maxLive: 3, minAccountDays: 90, hub: w.key.id, url: "http://x", repository: "https://github.com/a/r", places: { taken: 1, all: 25, waiting: 0 }, api }, path);
   const server = serveHub(w.hub, { port: 0, callerHeader: "x-caller", page });
   try {
     const at = `http://127.0.0.1:${server.port}`;
-    const html = await (await fetch(at)).text();
-    expect(html).toContain("24 of 25 places are free");
-    expect(html).not.toContain("Later <b>");
+    const seen = new Map<string, string>();
+    const visit = async (path: string): Promise<void> => {
+      if (seen.has(path)) return;
+      seen.set(path, "");
+      const response = await fetch(at + path);
+      if (response.status !== 200) throw new Error(`${path}: ${response.status}`);
+      seen.set(path, await response.text());
+      for (const [, next] of seen.get(path)!.matchAll(/(?:href|src)="(\/[^"]*)"/g)) await visit(next!);
+    };
+    await visit("/");
+    expect(seen.size).toBeGreaterThan(9);
+    expect(seen.get("/")).toContain("1 of 25");
+    expect([...seen.values()].join("")).not.toContain("Later <b>");
+    expect(seen.get("/api")).toContain("POST /v1/lease/next");
+    expect((await fetch(`${at}/nowhere`)).status).toBe(404);
     const post = (i: number) => fetch(`${at}/v1/register`, { method: "POST", body: "{}", headers: { "x-caller": `c-${i}` } });
     const before = w.engine.store.events().length;
     const answers = await Promise.all(Array.from({ length: REFUSED_PER_MINUTE + 80 }, (_, i) => post(i)));

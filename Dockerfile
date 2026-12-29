@@ -6,6 +6,7 @@ RUN bun install --frozen-lockfile --production
 COPY src ./src
 COPY snapshots ./snapshots
 COPY PROTOCOL.md ./
+COPY docs/API.md docs/
 COPY deploy ./deploy
 # Used only when TUNNEL_TOKEN is set.
 COPY --from=cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4 /usr/local/bin/cloudflared /usr/local/bin/
