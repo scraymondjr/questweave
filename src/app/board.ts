@@ -5,12 +5,11 @@
 // moment waits, and the next one goes first.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { MAX_TASKS_PER_TEMPLATE, templateGroup } from "../allocation/index.ts";
 import type { Quest } from "../charter/index.ts";
-import { type KeyPair, starters } from "../protocol/index.ts";
+import { GOAL_TASK, type KeyPair, type SnapshotBody, starters } from "../protocol/index.ts";
 import type { SiteQuest } from "../site/index.ts";
 import { exportBundle } from "../surfaces/index.ts";
-import { type Engine, type LoadedPlugin, loadPlugin, type Plugin, readSources, recordsOf } from "./engine.ts";
+import { type Engine, loadPlugin, readApproved, readSources, recordsOf } from "./engine.ts";
 
 export const LIVE_QUESTS = 3;
 /** A Quest whose questions are answered stays open this long after the last piece of work, so that people can still ask what comes next. */
@@ -41,6 +40,7 @@ export class Board {
   /** Publishes what is finished and starts what there is room for. */
   async refresh(): Promise<void> {
     for (const quest of this.quests) if (!this.loaded.has(quest.key) && this.engine.charter.causeByKey(quest.key)) await this.start(quest);
+    for (const causeId of this.live()) if ((await readApproved(this.engine, causeId)) > 0) loadStarters(this.engine, causeId);
     for (const quest of this.quests) {
       const causeId = this.loaded.get(quest.key);
       const dir = join(this.commonsDir, quest.key);
@@ -63,8 +63,19 @@ export class Board {
       const state = causeId === undefined ? (plugin ? "next" : "draft") : this.finished(causeId) ? "finished" : "live";
       const [progress] = causeId === undefined ? [] : this.engine.allocator.progress(causeId);
       const asked = progress?.total ?? plugin?.config.templates?.length ?? 0;
-      return { key, line, title, place, level, summary, goal, state, answered: progress?.done ?? 0, asked, published: existsSync(join(this.commonsDir, key)), ...this.asks.get(key)! };
+      return { key, line, title, place, level, summary, goal, state, reached: causeId !== undefined && this.engine.direction.goal(causeId).reached, answered: progress?.done ?? 0, asked, published: existsSync(join(this.commonsDir, key)), ...this.asksNow(key, causeId) };
     });
+  }
+
+  /** What it asks, with the questions and sources that were added since it started. */
+  private asksNow(key: string, causeId: number | undefined): Pick<SiteQuest, "questions" | "sources"> {
+    const { questions, sources } = this.asks.get(key)!;
+    if (causeId === undefined) return { questions, sources };
+    const known = new Set(sources.map((source) => source.key));
+    return {
+      questions: [...questions, ...this.engine.direction.proposals(causeId).filter((row) => row.state === "adopted").map(({ body }) => ({ name: null, question: body.question, source: body.source }))],
+      sources: [...sources, ...this.engine.evidence.sources(causeId).filter((source) => !known.has(source.key)).map(({ body }) => sourceOf(body))],
+    };
   }
 
   /** False if a source cannot be read now. */
@@ -81,29 +92,23 @@ export class Board {
     const loaded = loadPlugin(this.engine, plugin, texts);
     const bad = loaded.snapshots.find((snapshot) => !snapshot.ok);
     if (bad) throw new Error(`Quest ${quest.key}: source ${bad.key} does not verify: ${bad.problems.join("; ")}`);
-    loadStarters(this.engine, plugin, loaded);
+    loadStarters(this.engine, loaded.cause.causeId);
     this.loaded.set(quest.key, loaded.cause.causeId);
     return true;
   }
 
   /**
-   * Whether a Quest has nothing left to do: each of its first questions is
-   * answered or was given up on, nothing is in flight, and the swarm has added
-   * all the questions it may or has stopped asking.
+   * Whether a Quest is over: nothing is in flight, and either people agree that its
+   * goal is reached, or its first questions are settled and nobody has added anything
+   * for a while. One that may not add questions is over once those are settled.
    */
   private finished(causeId: number): boolean {
-    const { store, charter, evidence, direction } = this.engine;
-    const config = charter.config(causeId)!;
-    // Tasks for one person only are tests and offers to propose: they hold nothing up.
-    if (store.db.query("SELECT 1 FROM tasks WHERE cause_id = ? AND for_person IS NULL AND state IN ('open', 'leased', 'submitted') LIMIT 1").get(causeId)) return false;
-    const tries = store.db.query<{ n: number; parked: number }, [number, string]>("SELECT count(*) AS n, coalesce(sum(state = 'parked'), 0) AS parked FROM tasks WHERE cause_id = ? AND replica_group = ?");
-    const settled = config.templates!.every((template) => {
-      if (template.parts.every((part) => evidence.verifiedForPart(charter.partId(causeId, part)!).length > 0)) return true;
-      const { n, parked } = tries.get(causeId, templateGroup(template.key))!;
-      return parked > 0 || n >= MAX_TASKS_PER_TEMPLATE;
-    });
-    if (!settled) return false;
-    if (direction.proposals(causeId).filter((row) => row.state === "adopted").length >= (config.followUps?.max ?? 0)) return true;
+    const { store, charter, direction } = this.engine;
+    // Tasks for one person only are tests and offers to propose: they hold nothing up. Nor does a round about the goal that too few people are there for.
+    if (store.db.query("SELECT 1 FROM tasks WHERE cause_id = ? AND for_person IS NULL AND type != ? AND state IN ('open', 'leased', 'submitted') LIMIT 1").get(causeId, GOAL_TASK)) return false;
+    if (direction.goal(causeId).reached) return true;
+    if (!direction.firstSettled(causeId)) return false;
+    if (!charter.config(causeId)!.followUps) return true;
     const { at } = store.db
       .query<{ at: number | null }, [number]>("SELECT max(r.submitted_at) AS at FROM results r JOIN leases l ON l.id = r.lease_id JOIN tasks t ON t.id = l.task_id WHERE t.cause_id = ? AND t.for_person IS NULL")
       .get(causeId)!;
@@ -111,25 +116,29 @@ export class Board {
   }
 }
 
+const sourceOf = ({ key, title, url, retrieved_at, text_sha256 }: SnapshotBody) => ({ key, title, url, retrieved: retrieved_at.slice(0, 10), fingerprint: text_sha256 });
+
 function asksOf({ plugin }: Quest): Pick<SiteQuest, "questions" | "sources"> {
   if (!plugin) return { questions: [], sources: [] };
   const names = new Map(plugin.config.deliverables.flatMap(({ parts }) => parts.map((part) => [part.key, part.name])));
   return {
     questions: (plugin.config.templates ?? []).map(({ parts, source, params }) => ({ name: names.get(parts[0]!)!, question: String(params?.question), source: source! })),
-    sources: recordsOf(plugin).map(({ key, title, url, retrieved_at, text_sha256 }) => ({ key, title, url, retrieved: retrieved_at.slice(0, 10), fingerprint: text_sha256 })),
+    sources: recordsOf(plugin).map(sourceOf),
   };
 }
 
-/** Gives the hub tests made from the cause's own sources, so that no person has to write or confirm any. Throws if there are too few to tell people apart. */
-export function loadStarters(engine: Engine, plugin: Plugin, loaded: LoadedPlugin): number {
-  const { causeId } = loaded.cause;
-  const tests = loaded.snapshots.flatMap(({ key, text }) => {
-    const template = plugin.config.templates?.find((t) => t.source === key);
-    if (!template || !text) return [];
+/** Gives the hub tests made from the sources a cause holds, those its people added too, so that no person has to write or confirm any. Throws if there are too few to tell people apart. */
+export function loadStarters(engine: Engine, causeId: number): number {
+  const config = engine.charter.config(causeId)!;
+  const templates = config.templates ?? [];
+  const tests = engine.evidence.sources(causeId).flatMap(({ key, snapshot, body }) => {
+    const template = templates.find((t) => t.source === key) ?? templates[0]!;
+    const text = engine.evidence.snapshotText(snapshot);
+    if (!text || body.not_safe_to_quote) return [];
     const partIds = [engine.charter.partId(causeId, template.parts[0]!)!];
     return starters(text, template.evidenceType).map((test) => ({ ...test, partIds, restsOn: [], base: test.body.snapshot }));
   });
-  for (const kind of ["accept", "refuse"]) if (tests.filter((test) => test.expected === kind).length < 4) throw new Error(`${plugin.config.key}: its sources give too few tests to accept or to refuse`);
+  for (const kind of ["accept", "refuse"]) if (tests.filter((test) => test.expected === kind).length < 4) throw new Error(`${config.key}: its sources give too few tests to accept or to refuse`);
   engine.checks.plant(causeId, tests);
   return tests.length;
 }

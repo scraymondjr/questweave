@@ -5,7 +5,7 @@
 import type { Charter, TaskTemplate } from "../charter/index.ts";
 import { CANARY_PRIORITY, type Checks, isReview, REVIEW_PRIORITY_BONUS, REVIEW_TYPE, type Standing } from "../checks/index.ts";
 import type { Evidence } from "../evidence/index.ts";
-import { contentId, NORMALIZER, PROPOSE_TASK, READING_REVIEW_TASK, SCREEN_TASK } from "../protocol/index.ts";
+import { contentId, GOAL_TASK, NORMALIZER, PROPOSE_TASK, READING_REVIEW_TASK, SCREEN_TASK } from "../protocol/index.ts";
 import type { LeaseFilter, LeaseQueue, WorkPacket } from "../queue/index.ts";
 import type { Store } from "../store/index.ts";
 import type { Direction } from "./direction.ts";
@@ -102,7 +102,7 @@ export class Allocator {
         Math.max(...parts.map((part) => part.weight)) * 100 +
         (gap ? GAP_WEIGHT : 0) +
         (cross ? CROSS_DELIVERABLE_BONUS : 0) +
-        (isReview(parts[0]!.type) || parts[0]!.type === SCREEN_TASK ? REVIEW_PRIORITY_BONUS : 0);
+        (isReview(parts[0]!.type) || parts[0]!.type === SCREEN_TASK || parts[0]!.type === GOAL_TASK ? REVIEW_PRIORITY_BONUS : 0);
       this.queue.setPriority(taskId, weight);
     }
   }
@@ -122,7 +122,7 @@ export class Allocator {
       const wants = (type: string) => (!filter.types || filter.types.includes(type)) && !filter.excludeTypes?.includes(type);
       const person = this.store.personOf(nodeId);
       const rights = this.checks.trust(person).review;
-      const seededOnly = new Set([...(rights.allowed ? [] : [REVIEW_TYPE]), ...(rights.readings ? [] : [READING_REVIEW_TASK, SCREEN_TASK])]);
+      const seededOnly = new Set([...(rights.allowed ? [] : [REVIEW_TYPE]), ...(rights.readings ? [] : [READING_REVIEW_TASK, SCREEN_TASK, GOAL_TASK])]);
       for (const causeId of causeIds) {
         this.checks.escalate(causeId);
         this.plan(causeId);
@@ -144,7 +144,7 @@ export class Allocator {
   }
 
   /**
-   * Open reviews of real claims, and screenings, that this person may not take yet. Each
+   * Open reviews of real claims, screenings and questions about the goal that this person may not take yet. Each
    * draws its own order of the people who could do it, so that asking first does
    * not get anyone a friend's claim. The order comes from the task's uid, which
    * nobody sees until the review is handed out. The first in line may take it at
@@ -156,7 +156,7 @@ export class Allocator {
     const open = this.store.db
       .query<{ id: number; uid: string; cause_id: number; replica_group: string; at: number }, []>(
         `SELECT t.id, t.uid, t.cause_id, t.replica_group, e.at FROM tasks t JOIN events e ON e.op = 'task.create' AND e.object = 'task:' || t.uid
-         WHERE t.state = 'open' AND t.uid IN (SELECT task_uid FROM review_tasks WHERE kind = 'claim' UNION SELECT task_uid FROM screenings)`,
+         WHERE t.state = 'open' AND t.uid IN (SELECT task_uid FROM review_tasks WHERE kind = 'claim' UNION SELECT task_uid FROM screenings UNION SELECT task_uid FROM goal_answers)`,
       )
       .all()
       .filter((task) => causeIds.includes(task.cause_id));

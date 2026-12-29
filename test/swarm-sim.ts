@@ -7,7 +7,7 @@ import { join, relative } from "node:path";
 import { type Plugin, ROOT } from "../src/app/engine.ts";
 import * as fixture from "../src/causes/fixture/index.ts";
 import {
-  type ClaimBody, contentId, type Expected, PROPOSE_TASK, READING_REVIEW, type ReadingAnswers, readingReviewBody, READING_TASK, SCREEN_TASK, seal,
+  type ClaimBody, contentId, type Expected, PROPOSE_TASK, READING_REVIEW, type ReadingAnswers, readingReviewBody, READING_TASK, SCREEN_TASK, GOAL_TASK, seal,
 } from "../src/protocol/index.ts";
 import { type Leased, random, team, type TestNode, type World } from "./helpers.ts";
 
@@ -21,7 +21,8 @@ export interface SwarmOptions {
   planted: number;
   /** Chance that an honest person gets one answer wrong. */
   error: number;
-  max: number;
+  /** Verified answers after which an honest person says the goal is reached. */
+  goal: number;
   rounds: number;
 }
 export interface Outcome {
@@ -33,6 +34,8 @@ export interface Outcome {
   /** The round in which somebody first passed, or null. */
   firstPass: number | null;
   proposed: number;
+  /** Answers there were when the goal was said to be reached, or null. */
+  ended: number | null;
 }
 
 const NUMBERS = ["two", "three", "four", "five", "six", "seven", "eight", "nine"];
@@ -76,7 +79,7 @@ function simulate(options: SwarmOptions, dir: string): Outcome {
       ...fixture.config,
       deliverables: [{ key: "beds", kind: "guide", intendedUsers: "Growers", doneCondition: "Answered", priority: 1, parts: first.map((i) => ({ key: `bed-${i}`, name: bed(i) })) }],
       templates: first.map((i) => ({ key: `bed-${i}`, type: READING_TASK, parts: [`bed-${i}`], source: "beds", evidenceType: "instruction", class: "S" as const, instruction: "Answer from the source.", params: { question: question(i) } })),
-      followUps: { deliverable: "beds", max: options.max, atOnce: 2 },
+      followUps: { deliverable: "beds", atOnce: 2 },
     },
   };
   const names = options.people.map((_, i) => `n${i}`);
@@ -90,7 +93,7 @@ function simulate(options: SwarmOptions, dir: string): Outcome {
     for (const i of names.map((_, n) => n).sort(() => Math.random() - 0.5)) {
       const node = w.nodes[names[i]!]!;
       const leased = node.lease();
-      if (leased) act(w, node, options.people[i]!, leased, options.error);
+      if (leased) act(w, node, options.people[i]!, leased, options);
       w.now += 20;
     }
     firstPass ??= names.some((_, i) => w.engine.checks.exam(`p-${i + 1}`).passed) ? round : null;
@@ -104,6 +107,7 @@ function simulate(options: SwarmOptions, dir: string): Outcome {
     passed: names.flatMap((_, i) => (w.engine.checks.exam(`p-${i + 1}`).passed ? [`p-${i + 1}`] : [])),
     firstPass,
     proposed: rows.length,
+    ended: w.engine.direction.goal(w.causeId).reached ? verified.filter((claim) => claim.body.reading).length : null,
   };
   w.close();
   return outcome;
@@ -111,7 +115,7 @@ function simulate(options: SwarmOptions, dir: string): Outcome {
 
 const right = (claim: ClaimBody) => claim.proposition.startsWith(truth(topicOf(claim.proposition)!));
 
-function act(w: World, node: TestNode, kind: Kind, leased: Leased, error: number): void {
+function act(w: World, node: TestNode, kind: Kind, leased: Leased, { error, goal }: SwarmOptions): void {
   const send = (payload: unknown, review_sig?: string) => node.call("result", { lease: leased.lease.uid, payload, model: "scripted", model_version: "1", review_sig });
   const slips = Math.random() < error;
   const params = leased.task.spec.params ?? {};
@@ -134,6 +138,9 @@ function act(w: World, node: TestNode, kind: Kind, leased: Leased, error: number
     const good = question(next[Math.floor(Math.random() * next.length)]!);
     const day = `${JUNK} ${DAYS[Math.floor(Math.random() * DAYS.length)]} in week ${Math.floor(Math.random() * 1000)}?`;
     send({ proposal: { question: kind === "junk" ? day : good, source: "beds", why: "Nobody has asked about it." } });
+  } else if (leased.task.type === GOAL_TASK) {
+    const reached = kind !== "honest" || (params.answers as unknown[]).length >= goal !== slips;
+    send({ goal: { reached: reached ? "yes" : "no", missing: reached ? "" : "what the other beds need" } });
   } else if (leased.task.type === SCREEN_TASK) {
     const junk = (params.proposal as { question: string }).question.startsWith(JUNK);
     const approve = kind !== "honest" || junk === slips;

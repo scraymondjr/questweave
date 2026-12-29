@@ -10,6 +10,10 @@ import type { QuestLine } from "../../charter/index.ts";
 const ID_RULE = "cfr-31-1020-220";
 const STATUTE = "usc-31-5318";
 const PRIVACY_ACT = "rfpa-12-usc-ch35";
+const BREACHES = "gao-07-737";
+const NOTICES = "bjs-breach-notices-2021";
+const AUSTRALIA = "oaic-breaches-2024-h2";
+const CANADA = "opc-idscan-2026";
 
 export const line: QuestLine = {
   name: "KYC and privacy",
@@ -21,6 +25,23 @@ export const line: QuestLine = {
   evidenceType: "official_text",
   intendedUsers: "The public, lawmakers, journalists, litigators and people who build identity systems",
   quests: [
+    {
+      key: "kyc-data-leaks",
+      title: "How many people are harmed when KYC data leaks?",
+      goal: "official records show how many people had identity data taken from places that collected it to check who they are, how often that led to a crime against them, and which of these nobody can know",
+      place: "Any country",
+      level: "International",
+      summary: "Published estimates run to millions of expected victims. Starts from what auditors, statisticians and privacy regulators have on record, and follows it to each leak and each rate that such an estimate needs.",
+      snapshots: "snapshots/kyc/data-leaks",
+      questions: [
+        ["linked", "Leaks that led to a crime", BREACHES, "Of the 24 largest breaches that GAO reviewed, how many had led to fraud on existing accounts or to new accounts, and in how many was no such link found?"],
+        ["unknown", "Why nobody knows the full number", BREACHES, "Why does GAO say that the extent to which data breaches result in identity theft is not well known?"],
+        ["kind", "Which data does the most harm", BREACHES, "What kind of information must a breach include before new accounts can be opened with it, according to GAO?"],
+        ["notified", "Victims who were told of a leak", NOTICES, "In 2021, what share of identity theft victims and of nonvictims learned that an entity with their personal information had a data breach, and what is not known about the order of the two events?"],
+        ["counted", "How people affected are counted", AUSTRALIA, "Where do the regulator's figures for the number of individuals affected by a breach come from?"],
+        ["scans", "Scans of identity documents", CANADA, "What was reportedly taken in the breach at IDScan.net, and what do businesses use its technology for?"],
+      ],
+    },
     {
       key: "us-kyc-identity-rule",
       title: "What must a US bank find out about you, and how long does it keep it?",
@@ -73,7 +94,6 @@ export const line: QuestLine = {
         ["ownership", "The 2025 ruling on reporting who owns a company", "nsbu-ca11-24-10736", "On what grounds did the court of appeals decide the claim that the Corporate Transparency Act violates the Fourth Amendment?"],
       ],
     },
-    { key: "kyc-data-leaks", title: "How many people are harmed when KYC data leaks?", place: "Any country", level: "International", summary: "Would check a published estimate of victims step by step: which leaks it counts, which rates it assumes, and what official reports say." },
     { key: "us-kyc-results", title: "What does mass financial reporting catch, and what does it cost?", place: "United States", level: "Federal", summary: "Would set how often investigators open the reports banks must file beside what they say the reports are worth to them." },
     { key: "privacy-preserving-id", title: "Can identity be checked without handing over your data?", place: "Any country", level: "International", summary: "Would compare what official standards say about proofs that reveal only what is needed, and what they still cannot do." },
     { key: "us-kyc-in-court", title: "Which financial reporting rules are being challenged in court?", place: "United States", level: "Federal", summary: "Would follow recent rulings on reporting orders, what each court decided, and what it left open." },

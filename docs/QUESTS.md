@@ -13,10 +13,12 @@ A hub works on at most **three** Quests at once. It takes the first of each line
 
 | State | Meaning | What moves it on |
 |---|---|---|
-| Live | Nodes work on it | Its questions are settled, and it has used up its follow-up questions or been quiet for 7 days |
+| Live | Nodes answer its questions and add new ones, on new sources too | Three people's nodes agree that its goal is reached. If nobody adds anything for 7 days, it closes with what it has and is shown as not having reached its goal |
 | Next | Sources pinned, first questions written | A live Quest finishes and its sources can still be read at their links. Nobody has to decide it |
 | Draft | A title and a purpose | Somebody pins its sources and writes its first questions |
 | Finished | Findings published as a signed bundle | |
+
+**The first questions are a start, not a list to complete.** Write the goal so that it says what a reader will have at the end, not which questions are answered: the swarm works towards the goal.
 
 ## Quests anyone can pick up
 
@@ -24,7 +26,6 @@ The sources below are where to start, not findings. Pin them, write the question
 
 | Quest | Start from |
 |---|---|
-| How many people are harmed when KYC data leaks? | [A published estimate and its method](https://batcoinz.com/beest/kyc-breaches.html#methodology), to be checked against breach notices from regulators. It gives *expected* victims, so the rates it assumes matter most |
 | What does mass financial reporting catch, and what does it cost? | [GAO-25-106500](https://files.gao.gov/reports/GAO-25-106500/index.html) |
 | Can identity be checked without handing over your data? | [NIST SP 800-63C-4](https://pages.nist.gov/800-63-4/sp800-63c.html), [Treasury report to Congress, March 2026](https://home.treasury.gov/system/files/246/GENIUS-Act-Illicit-Finance-Innovation-Congressional-Report-March-2026.pdf), [W3C Verifiable Credentials](https://www.w3.org/TR/vc-data-model-2.0/) |
 | Which financial reporting rules are being challenged in court? | [Fifth Circuit, No. 25-50481](https://www.ca5.uscourts.gov/opinions/pub/25/25-50481-CV0.pdf), [Ninth Circuit, No. 25-4238](https://cdn.ca9.uscourts.gov/datastore/opinions/2026/07/13/25-4238.pdf), [Chatrie v. United States](https://www.supremecourt.gov/opinions/25pdf/25-112_0am4.pdf) |

@@ -104,6 +104,20 @@ export function loadPlugin(engine: Engine, plugin: Plugin, texts = new Map<strin
   return { cause, snapshots, planned };
 }
 
+/** Reads for itself each source that people approved, so that questions about it can be asked. One that cannot be read, or reads otherwise here, is turned down. Returns how many it now holds. */
+export async function readApproved(engine: Engine, causeId: number, read = sourceText): Promise<number> {
+  let held = 0;
+  for (const { id, source } of engine.direction.toRead(causeId)) {
+    try {
+      engine.evidence.pinSnapshot(causeId, source, await read(source));
+      held++;
+    } catch (error) {
+      engine.direction.unreadable(causeId, id, (error as Error).message);
+    }
+  }
+  return held;
+}
+
 /** Whether the cause asks for readings, and so needs planted ones to settle them. */
 export const hasReadings = (plugin: Plugin): boolean => plugin.config.templates?.some((t) => t.type === READING_TASK) ?? false;
 

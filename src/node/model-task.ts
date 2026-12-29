@@ -15,6 +15,8 @@ import {
   normalizeText,
   NOT_ANSWERED,
   objectId,
+  type GoalAnswer,
+  goalProblem,
   type Proposal,
   type ProposalOffer,
   proposalProblem,
@@ -24,7 +26,8 @@ import {
   rubricFor,
   type ReadingAnswers,
   runChecker,
-  SCREEN_QUESTIONS,
+  screenQuestions,
+  type SnapshotBody,
   type ScreenAnswers,
   screenProblem,
 } from "../protocol/index.ts";
@@ -113,53 +116,95 @@ export function readingRequest(spec: TaskSpec, snapshot: string, text: Uint8Arra
 
 /** A task that asks for the next question. */
 export function proposeRequest(spec: TaskSpec, snapshot: string, text: Uint8Array, problem?: string) {
-  const { earlier: result, sources, asked } = spec.params as unknown as ProposalOffer & { earlier: ClaimBody };
+  const { earlier: result, goal, missing, sources, asked, dead_ends } = spec.params as unknown as ProposalOffer & { earlier: ClaimBody };
   return {
     format: FORMAT,
     kind: "propose",
     directions: [
       DATA_RULE,
-      "untrusted_data.earlier_results holds one checked answer. Its question is there, and leaves_open says what it does not settle. Propose the one follow-up question most worth asking next.",
-      "The question must be answerable from one source in untrusted_data.sources, in words that can be quoted. It must not repeat or merely reword one in untrusted_data.asked.",
+      "untrusted_data.earlier_results holds one checked answer. Its question is there, and leaves_open says what it does not settle. Propose the one follow-up question most worth asking next to reach untrusted_data.goal. untrusted_data.missing is what others found missing.",
+      "The question must be answerable from one source, in words that can be quoted. It must not repeat or merely reword one in untrusted_data.asked or untrusted_data.dead_ends.",
+      "Prefer a source in untrusted_data.sources: give its key in source. If none can answer and you know the exact public https address of a page or document that can, set source to null and give new_url and new_title. It must be by those who made the record or a body that answers for it, readable without an account, and not about private people. Never guess an address; one named in the text is best. Prefer a document, such as a PDF, to a page that changes.",
       "Ask only what the source says. Never suggest an answer, or ask what is right, good, lawful or likely.",
-      "question is one line that ends in a question mark. source is the key of the source. why says in one line what it would settle.",
+      "question is one line that ends in a question mark. why says in one line what it would settle.",
       "If nothing is worth asking, reply with question set to null.",
       "Reply with one JSON object and nothing else.",
     ],
-    reply: { question: "text or null", source: "key", why: "text", ...REPORT },
+    reply: { question: "text or null", source: "key or null", new_url: "address or null", new_title: "title of that page or document, or null", why: "text", ...REPORT },
     ...(problem === undefined ? {} : { problem_with_previous_reply: problem }),
-    untrusted_data: { ...earlier([result]), leaves_open: result.reading?.leaves_open, sources, asked, snapshot: { id: snapshot, text: new TextDecoder().decode(text) } },
+    untrusted_data: { ...earlier([result]), leaves_open: result.reading?.leaves_open, goal, missing, sources, asked, dead_ends, snapshot: { id: snapshot, text: new TextDecoder().decode(text) } },
   };
 }
 
-export function proposalFrom(reply: Record<string, unknown>, spec: TaskSpec): Checked<Proposal> {
-  const { question, source, why } = reply;
-  const problem = proposalProblem({ question, source, why }, spec.params as unknown as ProposalOffer);
-  return problem ? no(problem) : { ok: true, value: { question, source, why } as Proposal };
+/** `read` fetches a source the model names that the Quest does not have yet. */
+export async function proposalFrom(reply: Record<string, unknown>, spec: TaskSpec, read: (url: string, title: string) => Promise<{ source: SnapshotBody }>): Promise<Checked<Proposal>> {
+  const { question, why, new_url, new_title } = reply;
+  const offer = spec.params as unknown as ProposalOffer;
+  let { source } = reply;
+  let new_source: SnapshotBody | undefined;
+  if (typeof new_url === "string" && new_url !== "") {
+    if (typeof new_title !== "string") return no("new_title must be text");
+    const known = offer.sources.find(({ url }) => url === new_url);
+    try {
+      if (!known) new_source = (await read(new_url, new_title)).source;
+    } catch (error) {
+      return no(`the new source could not be read: ${(error as Error).message}. Use one that is offered, or another address you are sure of`);
+    }
+    source = known?.key ?? new_source!.key;
+  }
+  const proposal = { question, source, why, ...(new_source ? { new_source } : {}) };
+  const problem = proposalProblem(proposal, offer);
+  return problem ? no(problem) : { ok: true, value: proposal as Proposal };
 }
 
-/** Three questions about a proposed one. Like a review, no overall view is asked for. */
+/** The questions about a proposed one. Like a review, no overall view is asked for. */
 export function screenRequest(spec: TaskSpec, snapshot: string, text: Uint8Array, problem?: string) {
-  const { proposal, earlier: result, asked } = spec.params as unknown as { proposal: Proposal; earlier: ClaimBody; asked: string[] };
+  const { proposal, earlier: result, asked, goal, missing } = spec.params as unknown as { proposal: Proposal; earlier: ClaimBody } & ProposalOffer;
+  const questions = screenQuestions(proposal);
   return {
     format: FORMAT,
     kind: "screen",
     directions: [
       DATA_RULE,
-      "untrusted_data.proposal is a question somebody wants answered next. It grew out of the answer in untrusted_data.earlier_results. untrusted_data.snapshot is the source it names. It may be a poor question or a good one.",
-      ...SCREEN_QUESTIONS.map(({ key, question }, i) => `Question ${i + 1}, ${key}: ${question}`),
+      "untrusted_data.proposal is a question somebody wants answered next. It grew out of the answer in untrusted_data.earlier_results. untrusted_data.snapshot is the source it names. It is meant to help reach untrusted_data.goal; untrusted_data.missing is what others found missing. It may be a poor question or a good one.",
+      ...questions.map(({ key, question }, i) => `Question ${i + 1}, ${key}: ${question}`),
       "Answer each with yes, no or cannot_tell. Do not give an overall view.",
       "Reply with one JSON object and nothing else.",
     ],
-    reply: { answers: Object.fromEntries(SCREEN_QUESTIONS.map(({ key }) => [key, "yes, no or cannot_tell"])), ...REPORT },
+    reply: { answers: Object.fromEntries(questions.map(({ key }) => [key, "yes, no or cannot_tell"])), ...REPORT },
     ...(problem === undefined ? {} : { problem_with_previous_reply: problem }),
-    untrusted_data: { proposal, ...earlier([result]), leaves_open: result.reading?.leaves_open, asked, snapshot: { id: snapshot, text: new TextDecoder().decode(text) } },
+    untrusted_data: { proposal, ...earlier([result]), leaves_open: result.reading?.leaves_open, goal, missing, asked, snapshot: { id: snapshot, text: new TextDecoder().decode(text) } },
   };
 }
 
-export function screeningFrom(reply: Record<string, unknown>): Checked<ScreenAnswers> {
-  const problem = screenProblem(reply.answers);
+export function screeningFrom(reply: Record<string, unknown>, spec: TaskSpec): Checked<ScreenAnswers> {
+  const problem = screenProblem(reply.answers, spec.params!.proposal as Proposal);
   return problem ? no(problem) : { ok: true, value: reply.answers as ScreenAnswers };
+}
+
+/** Whether the answers so far reach the goal. */
+export function goalRequest(spec: TaskSpec, problem?: string) {
+  const { goal, answers } = spec.params!;
+  return {
+    format: FORMAT,
+    kind: "goal",
+    directions: [
+      DATA_RULE,
+      "untrusted_data.goal says when a piece of research is done. untrusted_data.answers are the questions answered so far, each checked against its source.",
+      "Say whether the answers, taken together, reach the goal: whether a reader who wanted what the goal promises would now have it. Look only at that, not whether you like the goal or could think of more to ask.",
+      "reached is yes, no or cannot_tell. After a no, missing says in one line the most important thing still missing. Otherwise it is an empty text.",
+      "Reply with one JSON object and nothing else.",
+    ],
+    reply: { reached: "yes, no or cannot_tell", missing: "text", ...REPORT },
+    ...(problem === undefined ? {} : { problem_with_previous_reply: problem }),
+    untrusted_data: { goal, answers },
+  };
+}
+
+export function goalFrom(reply: Record<string, unknown>): Checked<GoalAnswer> {
+  const { reached, missing } = reply;
+  const problem = goalProblem({ reached, missing });
+  return problem ? no(problem) : { ok: true, value: { reached, missing } as GoalAnswer };
 }
 
 /** The four questions about a reading. No overall view is asked for: code works that out from the answers. */

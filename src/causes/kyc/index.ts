@@ -104,7 +104,7 @@ export const config: CauseConfig = {
   },
   review: { reviewers: 2, canaryEvery: 3, decoys: ["zebra crossing", "volcano"] },
   // The swarm may add up to this many questions of its own, a third at most from any one person.
-  followUps: { deliverable: "evidence-base", max: 9, atOnce: 2 },
+  followUps: { deliverable: "evidence-base", atOnce: 5 },
   templates: [
     {
       key: "rule-map-verbatim-text",

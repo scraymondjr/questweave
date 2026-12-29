@@ -5,21 +5,20 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { getDocumentProxy } from "unpdf";
-import { AS_IS, contentId, hexOf, HTML_TEXT, htmlToText, PDF_TEXT, type SnapshotBody, tidyLines } from "../protocol/index.ts";
+import { AS_IS, contentId, hexOf, HTML_TEXT, htmlToText, isPublic, newSource, PDF_TEXT, type SnapshotBody, SOURCE_TEXT, tidyLines } from "../protocol/index.ts";
 
 /** What the publisher sees. It names no person and no project. */
 export const CLIENT = "snapshot-fetch/1.0";
 const TIMEOUT_MS = 60_000;
 const MAX_BYTES = 30_000_000;
 const MAX_REDIRECTS = 5;
-/** A domain name, not an address or a name on the local network: the link may come from someone else. */
-const PUBLIC_HOST = /^(?!.*\.(?:local|localhost|internal|lan|home|arpa)$)(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]+$/;
 
 async function download(url: string): Promise<Uint8Array> {
   const signal = AbortSignal.timeout(TIMEOUT_MS);
   let at = new URL(url);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    if (at.protocol !== "https:" || at.port !== "" || !PUBLIC_HOST.test(at.hostname)) throw new Error(`${at.href} is not a public https address`);
+    // The link may come from someone else.
+    if (!isPublic(at)) throw new Error(`${at.href} is not a public https address`);
     const response = await fetch(at, { headers: { "User-Agent": CLIENT }, redirect: "manual", signal });
     const next = response.status >= 300 && response.status < 400 ? response.headers.get("location") : null;
     if (next) {
@@ -78,4 +77,14 @@ export async function sourceText(source: SnapshotBody, folder?: string): Promise
   mkdirSync(folder, { recursive: true });
   writeFileSync(path, text);
   return text;
+}
+
+/** Reads a page or document that nobody has recorded yet, and makes its record. */
+export async function readNew(url: string, title: string): Promise<{ source: SnapshotBody; text: Uint8Array }> {
+  const raw = await download(url);
+  const start = new TextDecoder().decode(raw.subarray(0, 1024)).trimStart();
+  const extraction = start.startsWith("%PDF-") ? PDF_TEXT : /^<(?:!doctype html|html|\?xml|!--)/i.test(start) ? HTML_TEXT : AS_IS;
+  const text = new TextEncoder().encode(await extractText(extraction, raw));
+  if (text.length < SOURCE_TEXT.min || text.length > SOURCE_TEXT.max) throw new Error(`${url} has ${text.length} bytes of text; a source needs ${SOURCE_TEXT.min} to ${SOURCE_TEXT.max}`);
+  return { source: newSource({ title, url, retrieved_at: new Date().toISOString(), raw_sha256: contentId(raw), text_sha256: contentId(text), extraction }), text };
 }

@@ -2,7 +2,7 @@
 // with the node's own key. Sources it reads where they were published. This file depends on the protocol library and the
 // documented API, and on no hub code.
 import { randomBytes } from "node:crypto";
-import { sourceText } from "../origin/index.ts";
+import { readNew, sourceText } from "../origin/index.ts";
 import { type ClaimBody, contentId, type Envelope, type KeyPair, open, READING_REVIEW, type ReadingAnswers, readingReviewBody, REVIEW, reviewBody, type Rulebook, seal, type SnapshotBody } from "../protocol/index.ts";
 
 const API_VERSION = 1;
@@ -83,6 +83,9 @@ export class HubClient {
     const { sig } = seal(this.key, READING_REVIEW, 1, readingReviewBody(this.hubId, packet, answers, model, modelVersion));
     return this.send("result", this.envelope("Result", { lease, payload: { answers }, model, model_version: modelVersion, review_sig: sig }));
   };
+
+  /** Reads a page or document the hub does not know yet, to propose it. */
+  newSource = (url: string, title: string) => readNew(url, title);
 
   /** Reads a source by the content id of its text: at its publisher, or from the hub if that keeps a copy. The text is checked against the id before it is used. */
   async snapshot(id: string): Promise<Uint8Array> {

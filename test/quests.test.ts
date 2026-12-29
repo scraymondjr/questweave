@@ -12,7 +12,7 @@ import { lineUp } from "../src/app/quests.ts";
 import { QUEST_LINES } from "../src/app/plugins.ts";
 import type { Quest } from "../src/charter/index.ts";
 import { readManifest } from "../src/evidence/index.ts";
-import { checkersFor, claimProblem, contentId, generateKeyPair, READING_REVIEW, type ReadingAnswers, readingReviewBody, runChecker, seal, starters } from "../src/protocol/index.ts";
+import { checkersFor, claimProblem, contentId, generateKeyPair, GOAL_TASK, READING_REVIEW, type ReadingAnswers, readingReviewBody, runChecker, seal, starters } from "../src/protocol/index.ts";
 import { HubClient } from "../src/node/client.ts";
 import { site } from "../src/site/index.ts";
 import * as fixture from "../src/causes/fixture/index.ts";
@@ -76,14 +76,14 @@ const small = (n: number): Quest => {
     key: `quest-${n}`,
     deliverables: [{ key: "beds", kind: "guide", intendedUsers: "Growers", doneCondition: "Answered", priority: 1, parts: [{ key: "ash", name: "Ash" }] }],
     templates: [{ key: "ash", type: "reading", parts: ["ash"], source: "rules", evidenceType: "instruction", class: "S" as const, instruction: "Answer.", params: { question: "How long must the bed called Ash rest?" } }],
-    followUps: { deliverable: "beds", max: 1, atOnce: 1 },
+    followUps: { deliverable: "beds", atOnce: 1 },
   };
   return { key: `quest-${n}`, line: "Gardens", title: `Quest ${n}`, place: "Nowhere", level: "Garden", summary: "Made up.", plugin: { config, snapshots: relative(ROOT, dir), sources: ["rules"] } };
 };
 const gardens: Quest[] = [0, 1, 2, 3, 4].map(small).concat({ key: "later", line: "Gardens", title: "Later <b>", place: "x", level: "x", summary: "Not ready." });
 
-/** Does whatever it is given, rightly: a reading is right if it is a sentence of the source. */
-function act(w: World, hub: Hub, node: TestNode, leased: Leased): void {
+/** Does whatever it is given, rightly: a reading is right if it is a sentence of the source. The goal is reached if `done` says so. */
+function act(w: World, hub: Hub, node: TestNode, leased: Leased, done = false): void {
   const send = (payload: unknown, review_sig?: string) => node.call("result", { lease: leased.lease.uid, payload, model: "scripted", model_version: "1", review_sig });
   if (leased.review) {
     const { claim } = leased.review;
@@ -97,6 +97,7 @@ function act(w: World, hub: Hub, node: TestNode, leased: Leased): void {
     send({ answers }, seal(node.key, READING_REVIEW, 1, readingReviewBody(hub.id, leased.review as never, answers, "scripted", "1")).sig);
     return;
   }
+  if (leased.task.type === GOAL_TASK) return void send({ goal: { reached: done ? "yes" : "no", missing: done ? "" : "the other beds" } });
   const snapshot = leased.task.spec.inputs![0]!.snapshot;
   const text = new TextDecoder().decode(w.engine.evidence.snapshotText(snapshot)!);
   const quote = text.split("\n")[0]!;
@@ -111,11 +112,11 @@ async function garden(commons: string, quests = gardens) {
   w.hub = new Hub({ ...w.engine, key: w.key, allow: "any", live: () => board.live(), rules: new Uint8Array(readFileSync(join(ROOT, "PROTOCOL.md"))) });
   const nodes = ["a", "b", "c", "d"].map((name) => w.node(name));
   for (const node of nodes) node.register();
-  const work = () => {
+  const work = (done = false) => {
     for (let quiet = 0; quiet < nodes.length; ) {
       for (const node of nodes) {
         const leased = node.lease();
-        if (leased) act(w, w.hub, node, leased);
+        if (leased) act(w, w.hub, node, leased, done);
         quiet = leased ? 0 : quiet + 1;
         w.now += 10;
       }
@@ -145,6 +146,19 @@ test("three Quests are live; their questions are settled with no test written by
   const restarted = new Board(w.engine, gardens, w.key, commons);
   await restarted.refresh();
   expect(restarted.view()).toEqual(board.view());
+  w.close();
+});
+
+test("a Quest is over as soon as its goal is reached, and says so; one that went quiet does not", async () => {
+  const { w, board, work, states } = await garden(join(tmp, "goal"));
+  work(true);
+  await board.refresh();
+  expect(states()).toEqual(["finished", "finished", "finished", "live", "live", "draft"]);
+  expect(board.view().map((quest) => quest.reached)).toEqual([true, true, true, false, false, false]);
+  work();
+  w.now += QUIET_MS;
+  await board.refresh();
+  expect(board.view()[3]).toMatchObject({ state: "finished", reached: false });
   w.close();
 });
 

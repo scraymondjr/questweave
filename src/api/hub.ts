@@ -5,7 +5,7 @@
 import type { Allocator, Direction } from "../allocation/index.ts";
 import { type Checks, isReview, type PersonStatus, type Standing } from "../checks/index.ts";
 import type { Evidence } from "../evidence/index.ts";
-import { asRulebook, canonical, CLAIM, type ClaimBody, contentId, type Envelope, isKeyId, type KeyPair, objectId, open, PROPOSE_TASK, type ReadingAnswers, READING_REVIEW, readingReviewBody, REVIEW, reviewBody, type Rulebook, rulebook, SCREEN_TASK, seal, type SnapshotBody, verifyText } from "../protocol/index.ts";
+import { asRulebook, canonical, CLAIM, type ClaimBody, contentId, type Envelope, GOAL_TASK, isKeyId, type KeyPair, objectId, open, PROPOSE_TASK, type ReadingAnswers, READING_REVIEW, readingReviewBody, REVIEW, reviewBody, type Rulebook, rulebook, SCREEN_TASK, seal, type SnapshotBody, verifyText } from "../protocol/index.ts";
 import type { LeaseQueue, WorkPacket } from "../queue/index.ts";
 import type { Store } from "../store/index.ts";
 
@@ -143,7 +143,7 @@ export class Hub {
     return this.seal(this.parts.store.clock(), { decisions: this.parts.standing.records() });
   }
 
-  /** The record of a pinned source: its link, its fingerprints and whether this hub hands out a copy. */
+  /** The record of a source, pinned or proposed: its link, its fingerprints and whether this hub hands out a copy. */
   source(id: string): Envelope<Record<string, unknown>> | null {
     const body = this.sourceBody(id);
     return body && this.seal(this.parts.store.clock(), { source: body });
@@ -159,7 +159,7 @@ export class Hub {
       const source = this.parts.evidence.source(cause.id, id);
       if (source) return source.body;
     }
-    return null;
+    return this.parts.direction.proposedSource(id);
   }
 
   /** Handles one signed request. Everything it does, including a refusal, is one transaction. */
@@ -322,6 +322,8 @@ export class Hub {
       receipt.proposal = direction.propose({ causeId: task.causeId, taskId: task.taskId, nodeId: node, proposal: payload.proposal });
     } else if (task.type === SCREEN_TASK) {
       receipt.screening = direction.screen({ causeId: task.causeId, taskId: task.taskId, taskUid: task.taskUid, nodeId: node, answers: payload.answers });
+    } else if (task.type === GOAL_TASK) {
+      receipt.goal = direction.sayGoal({ causeId: task.causeId, taskId: task.taskId, taskUid: task.taskUid, nodeId: node, answer: payload.goal });
     } else {
       const proposed = Array.isArray(payload.claims) ? payload.claims.slice(0, MAX_CLAIMS_PER_RESULT) : [];
       const params = task.spec?.params;

@@ -20,9 +20,12 @@ export interface SiteQuest {
   state: "live" | "next" | "draft" | "finished";
   answered: number;
   asked: number;
+  /** Whether people agreed that its goal is reached. A Quest that went quiet is over without that. */
+  reached: boolean;
   /** Whether its findings can be read. */
   published: boolean;
-  questions: { name: string; question: string; source: string }[];
+  /** Those it started with have a name; those the swarm added have none. */
+  questions: { name: string | null; question: string; source: string }[];
   sources: { key: string; title: string; url: string; retrieved: string; fingerprint: string }[];
 }
 
@@ -74,6 +77,11 @@ const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const colour = (s: SiteInput, quest: SiteQuest) => Math.max(0, s.lines.findIndex((line) => line.name === quest.line)) % 4;
 const of = (s: SiteInput, state: SiteQuest["state"]) => s.quests.filter((quest) => quest.state === state);
 const linkTo = (quest: SiteQuest) => `<a href="/quests/${esc(quest.key)}">${esc(quest.title)}</a>`;
+/** How many questions the swarm added, as one more stop. */
+const more = (quest: SiteQuest) => {
+  const n = quest.questions.filter(({ name }) => name === null).length;
+  return n === 0 ? "" : `<li><span>${n} more, added by the swarm</span></li>`;
+};
 const count = (quest: SiteQuest) => `Answered <b>${quest.answered} of ${quest.asked}</b>`;
 const where = (quest: SiteQuest) => `${esc(quest.line)}, ${esc(quest.place)}`;
 const file = (s: SiteInput, path: string) => `${esc(s.repository)}/blob/main/${path}`;
@@ -156,7 +164,7 @@ ${live.map((quest, i) => `<li class="l${colour(s, quest)}">${pennant(i + 1)}${li
 </div>
 </div></div>
 <div class="wrap doors">
-<a href="/quests"><b>The Quests</b><span>A Quest is a set of small questions with a goal that says when it is done.</span></a>
+<a href="/quests"><b>The Quests</b><span>A Quest starts from a few questions and keeps finding new ones until its goal is reached.</span></a>
 <a href="/how-it-works"><b>How answers are checked</b><span>The doubts anyone should have about AI research, and the check that answers each one.</span></a>
 <a href="/run-a-node"><b>Run a node</b><span>Let your AI agent set it up from one prompt, or do it by hand in four steps.</span></a>
 </div>`;
@@ -167,7 +175,7 @@ function strip(s: SiteInput, quest: SiteQuest, n: number): string {
 <div class="rhead">${pennant(n)}
 <div><h3>${linkTo(quest)}</h3><p>${where(quest)}</p></div>
 <span class="n">${count(quest)}</span></div>
-<ol class="stops">${quest.questions.map(({ name }) => `<li><span>${esc(name)}</span></li>`).join("")}<li class="goal"><span><b>Done when</b> ${esc(quest.goal)}</span></li></ol>
+<ol class="stops">${quest.questions.flatMap(({ name }) => (name ? `<li><span>${esc(name)}</span></li>` : [])).join("")}${more(quest)}<li class="goal"><span><b>Done when</b> ${esc(quest.goal)}</span></li></ol>
 </article>`;
 }
 
@@ -179,15 +187,15 @@ function quests(s: SiteInput): string {
   const ideas = (line: string) => of(s, "draft").filter((quest) => quest.line === line).map((quest) => `<li>${esc(quest.title)}<span>${esc(quest.place)}. ${esc(quest.summary)}</span></li>`).join("");
   return `<div class="wrap head">
 <h1>Quests</h1>
-<p class="lead">A Quest is a set of small questions with a goal that says when it is done. It can be about anything that public sources can answer.</p>
+<p class="lead">A Quest starts from a few questions and a goal. Each answer can open new questions and lead to new sources, until the goal is reached. It can be about anything that public sources can answer.</p>
 </div>
 <section><div class="wrap">
 <h2>Live</h2>
 <p class="sub">A question is answered once its quotes check out and two reviewers accept it.</p>
 ${live.length === 0 ? '<p class="sub">Nothing is live at the moment.</p>' : live.map((quest, i) => strip(s, quest, i + 1)).join("\n")}
 </div></section>
-${band("Finished", "Each has its findings, with every quote and review, as files that anyone can check.", of(s, "finished").map((quest) => row(quest, count(quest))))}
-${band("Waiting to start", "Their sources are found and their questions written. When a live Quest finishes, the first in line starts by itself. Nobody has to decide it.", of(s, "next").map((quest) => row(quest, where(quest))))}
+${band("Finished", "Each has its findings, with every quote and review, as files that anyone can check.", of(s, "finished").map((quest) => row(quest, `${count(quest)}${quest.reached ? "" : ", goal not reached"}`)))}
+${band("Waiting to start", "Their sources are found and their questions written. When a live Quest finishes, the first in line starts by itself.", of(s, "next").map((quest) => row(quest, where(quest))))}
 <section><div class="wrap">
 <h2>Ideas that still need sources</h2>
 <p class="sub">Quests on one subject form a Quest line. A line has no end of its own: more Quests can always be added. An idea becomes a Quest once someone finds public sources for it and writes its first questions. <a href="${file(s, "docs/QUESTS.md")}">How to pick one up</a>.</p>
@@ -202,11 +210,11 @@ ${s.lines.map(({ name, goal }, i) => `<div class="l${i % 4}"><h3><i class="sw so
 }
 
 function questPage(s: SiteInput, quest: SiteQuest): string {
-  const state = quest.state === "live" ? "Live" : quest.state === "finished" ? "Finished" : `Waiting to start, number ${of(s, "next").indexOf(quest) + 1} in line`;
+  const state = quest.state === "live" ? "Live" : quest.state === "finished" ? (quest.reached ? "Finished" : "Closed before its goal was reached") : `Waiting to start, number ${of(s, "next").indexOf(quest) + 1} in line`;
   const asked = quest.sources.map((source) => {
     const mine = quest.questions.filter((question) => question.source === source.key);
-    return `<h3 class="from">From <a href="${esc(source.url)}">${esc(source.title)}</a></h3><ol class="qs">${mine
-      .map(({ name, question }) => `<li class="l${colour(s, quest)}"><b class="dot" aria-hidden="true"></b><div><p class="part">${esc(name)}</p><h3>${esc(question)}</h3></div></li>`)
+    return `<h3 class="from">From <a href="${esc(source.url)}" rel="nofollow">${esc(source.title)}</a></h3><ol class="qs">${mine
+      .map(({ name, question }) => `<li class="l${colour(s, quest)}"><b class="dot" aria-hidden="true"></b><div><p class="part">${esc(name ?? "Added by the swarm")}</p><h3>${esc(question)}</h3></div></li>`)
       .join("")}</ol>`;
   });
   return `<div class="wrap head">
@@ -222,10 +230,10 @@ function questPage(s: SiteInput, quest: SiteQuest): string {
 ${asked.join("\n")}
 </div>
 <aside>
-<div class="box"><h2>Done when</h2><p>${esc(cap(quest.goal ?? ""))}.</p><p class="soft">Findings are published together when the Quest is finished.${quest.state === "live" ? ' Answers need people: <a href="/run-a-node">run a node</a>.' : ""}</p></div>
+<div class="box"><h2>Done when</h2><p>${esc(cap(quest.goal ?? ""))}.</p><p class="soft">Three people's nodes must agree on that. Until then the swarm adds questions. If nobody adds anything for 7 days, the Quest closes with what it has. Findings are published together at the end.${quest.state === "live" ? ' Answers need people: <a href="/run-a-node">run a node</a>.' : ""}</p></div>
 <div class="box"><h2>Sources</h2>
 <p class="small soft">Read at the publisher. The fingerprint is a code made from the text on the day given, so anyone can tell if it has changed.</p>
-<ul class="sources">${quest.sources.map((source) => `<li><a href="${esc(source.url)}">${esc(source.title)}</a><p class="small soft">Read on ${esc(source.retrieved)}</p><p class="print">${esc(source.fingerprint)}</p></li>`).join("")}</ul></div>
+<ul class="sources">${quest.sources.map((source) => `<li><a href="${esc(source.url)}" rel="nofollow">${esc(source.title)}</a><p class="small soft">Read on ${esc(source.retrieved)}</p><p class="print">${esc(source.fingerprint)}</p></li>`).join("")}</ul></div>
 </aside>
 </div>`;
 }

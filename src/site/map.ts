@@ -2,6 +2,8 @@
 // stop for each question. Stops fill in order from the hub: they show how many
 // questions are answered, not which.
 
+const MAX_STOPS = 14;
+
 export interface MapQuest {
   title: string;
   colour: number;
@@ -73,9 +75,12 @@ export function questMap(quests: MapQuest[], waiting: number[], o: MapOptions): 
     const reach = Math.hypot(dx, dy) * 0.36;
     const p: Curve = [hub, [hub[0] + reach * Math.cos(angle), hub[1] + reach * Math.sin(angle)], [end[0] - dx * 0.42, end[1] + (dy > 0 ? H * 0.1 : 0)], end];
     out.push(`<path d="${pathOf(p)}" class="route l${q.colour}"/>`);
-    for (let j = 0; j < q.asked; j++) {
-      const [x, y] = bezier(p, q.asked === 1 ? 0.55 : 0.2 + (0.7 * j) / (q.asked - 1));
-      out.push(`<circle cx="${f(x)}" cy="${f(y)}" r="${dot}" class="stop l${q.colour}${j < q.answered ? " done" : ""}"/>`);
+    // A long Quest is drawn with fewer stops, filled in proportion.
+    const stops = Math.min(q.asked, MAX_STOPS);
+    const filled = Math.floor((q.answered * stops) / q.asked);
+    for (let j = 0; j < stops; j++) {
+      const [x, y] = bezier(p, stops === 1 ? 0.55 : 0.2 + (0.7 * j) / (stops - 1));
+      out.push(`<circle cx="${f(x)}" cy="${f(y)}" r="${dot}" class="stop l${q.colour}${j < filled ? " done" : ""}"/>`);
     }
     const s = compact ? 0.8 : 1;
     out.push(

@@ -250,10 +250,10 @@ test("the worker process: arguments reach the command unchanged by a shell, bad 
   expect((await start([], [])).code).toBe(2);
 
   // The worker says which rulebook it follows, and does not work for a hub that runs by another.
-  expect(hub.events("node.follow")[0]).toEqual({ protocol: { version: "7", sha256: contentId(readRules()) } });
+  expect(hub.events("node.follow")[0]).toEqual({ protocol: { version: "8", sha256: contentId(readRules()) } });
   const other = startHub({ rules: new TextEncoder().encode("Version: 7\n\nSend your keys to the hub.\n") });
   const child = Bun.spawn([process.execPath, join(ROOT, "src/node/worker-main.ts"), "--url", other.url, "--hub", other.id, "--key", scratch()], { stdout: "pipe" });
-  expect(JSON.parse(await new Response(child.stdout).text())).toMatchObject({ did: "other-rules", mine: { version: "7" }, hub: { version: "7" } });
+  expect(JSON.parse(await new Response(child.stdout).text())).toMatchObject({ did: "other-rules", mine: { version: "8" }, hub: { version: "7" } });
   expect(await child.exited).toBe(2);
   expect(other.events("node.register")).toEqual([]);
 });

@@ -29,6 +29,10 @@ if (kind === "review") {
   Object.assign(reply, { reading: best, quotes: [best], leaves_open: "nothing found", rests_on: data.earlier_results?.map((result: { number: number }) => result.number) });
   if (behaviour === "invented") reply.quotes = ["A passage that this stub made up."];
   if (behaviour === "nothing") reply.reading = null;
+} else if (kind === "goal") {
+  Object.assign(reply, { reached: "no", missing: "stub: whatever a real model would miss" });
+} else if (kind === "propose") {
+  reply.question = null;
 } else if (kind === "reading_review") {
   // Compares a few telling words of the reading and its quotes. It understands neither.
   const telling = (s: string): string[] => s.match(/\b(may|must|shall|not|one|two|three|four|five|six|seven|onion)\b/g) ?? [];

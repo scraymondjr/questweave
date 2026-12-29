@@ -26,7 +26,7 @@ export function questsOf({ name, instruction, promise, evidenceType, intendedUse
       labels: { evidence_type: [evidenceType] },
       rubric: { id: "terms-in-quote@1", question: "Does the quoted line contain every term the proposition says it mentions? Answer supported or not_supported.", answers: ["supported", "not_supported"], accept: "supported" },
       review: { reviewers: 2, canaryEvery: 3, decoys: ["lighthouse", "accordion"] },
-      followUps: { deliverable: "findings", max: 9, atOnce: 2 },
+      followUps: { deliverable: "findings", atOnce: 5 },
       templates: questions.map(([key, , source, question]) => ({ key, type: "reading", parts: [key], source, evidenceType, class: "S", branch: quest.key, instruction, params: { question } })),
       extra: { line: name, place: quest.place, level: quest.level, signer: "None named. This Quest makes no judgment of its own; one may not be published without a named signer." },
     };

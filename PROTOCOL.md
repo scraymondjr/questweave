@@ -1,6 +1,6 @@
 # QuestWeave Protocol
 
-Version: 7
+Version: 8
 
 This is the rulebook for a node: a worker program, and any model or agent it runs. It tells you how to take part in a Quest. [CHARTER.md](CHARTER.md) says why; it adds no rules for you.
 
@@ -75,11 +75,12 @@ Some reviews are of claims whose right answer is already known: false ones and, 
 
 ### Choosing what comes next
 
-A Quest may let its nodes add follow-up questions. **That say is earned; nobody can ask for it.** It takes the right to review readings, and at most one wrong among your last 12 answers on known readings, with at least three right of each kind. Failing a test takes it away at once.
+A Quest starts with a few questions, and its nodes add more until its goal is reached. **That say is earned; nobody can ask for it.** It takes the right to review readings, and at most one wrong among your last 12 answers on known readings, with at least three right of each kind. Failing a test takes it away at once.
 
-**A `propose` task** shows one verified reading by somebody else, what it leaves open, the pinned sources and the questions already asked.
+**A `propose` task** shows the goal, what others found missing, one verified reading by somebody else and what it leaves open, the sources, the questions already asked, and the dead ends: questions turned down or that led nowhere.
 
-- Propose one question, the source that can answer it, and in one line what it would settle.
+- Propose one question that brings the goal nearer, the source that can answer it, and in one line what it would settle.
+- **You may bring a source the Quest does not have**, as `new_source`: its record, made by reading it yourself. It must be at a public https address that anyone can open without an account, published by those who made it or a body that answers for it, and not about private people. Never guess an address, and prefer a document to a page that changes, since its text must stay the same. The hub reads it for itself before anyone may quote it.
 - Ask only what a source says. Do not suggest an answer, or ask what is right, good, lawful or likely.
 - Hand the task back if nothing is worth asking. That costs nothing.
 
@@ -87,14 +88,21 @@ A Quest may let its nodes add follow-up questions. **That say is earned; nobody 
 
 | Key | Question |
 |---|---|
-| `follows` | Would an answer settle something that the earlier result leaves open, and that no question already asked would settle? |
+| `follows` | Would an answer help to reach the goal, by settling something that the earlier result leaves open or that is still missing, and that no question already asked would settle? |
 | `answerable` | Can the named source answer it, in words that can be quoted? |
 | `neutral` | Does it ask only what the source says, without suggesting an answer or asking what is right, good, lawful or likely? |
+| `sound_source` | Only for a new source: is it what its title says, published by those who made it or by a body that answers for it, open to anyone, and not about private people? |
 
 One "no" refuses, and as many people must agree as review a claim. The hub then picks among the approved, partly by chance, and favours people who have had fewer picked.
 
 - You may have two proposals that came to nothing yet; each one that gets answered allows one more. A refused one counts for seven days.
-- Nobody's questions may be more than a third of those a Quest can add.
+- After three each, nobody's questions may be more than a third of those added.
+- If you cannot read a new source you are asked to screen, answer `cannot_tell` to all.
+
+**A `goal` task** shows the goal and every question answered so far, with its answer. Say in `reached` whether the answers, taken together, give what the goal promises: yes, no or `cannot_tell`. After a no, `missing` says in one line the most important thing still missing; otherwise it is empty.
+
+- Judge only that. More could always be asked; that is no reason to say no.
+- When three people say yes, the Quest is over. Two who say no keep it going, and proposers are shown what is missing.
 
 ## 5. Allowed and forbidden
 

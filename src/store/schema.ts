@@ -2,7 +2,7 @@
 // every row that can be named from outside also has a public uid. Composite
 // (id, cause_id) foreign keys make the database itself refuse cross-cause
 // links. Timestamps are integer milliseconds.
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 export const SCHEMA = `
 CREATE TABLE causes (
@@ -277,6 +277,23 @@ CREATE TABLE screenings (
   proposal_id INTEGER NOT NULL REFERENCES proposals (id),
   person      TEXT,
   outcome     TEXT
+) STRICT;
+
+-- Rounds in which people say whether the goal is reached.
+CREATE TABLE goal_checks (
+  id       INTEGER PRIMARY KEY,
+  cause_id INTEGER NOT NULL REFERENCES causes (id),
+  -- Verified readings at the time.
+  answers  INTEGER NOT NULL,
+  state    TEXT NOT NULL CHECK (state IN ('open', 'reached', 'short'))
+) STRICT;
+
+CREATE TABLE goal_answers (
+  task_uid TEXT PRIMARY KEY,
+  check_id INTEGER NOT NULL REFERENCES goal_checks (id),
+  person   TEXT,
+  reached  TEXT,
+  missing  TEXT
 ) STRICT;
 
 -- L7 api.

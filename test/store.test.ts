@@ -12,7 +12,7 @@ import { finished, world } from "./helpers.ts";
 test("a new database starts with a genesis event carrying the schema version and hub key", () => {
   const plain = new Store(":memory:", { clock: () => 5 });
   expect(plain.events()).toMatchObject([{ seq: 1, at: 5, op: GENESIS_OP, prev_hash: GENESIS_PREV, cause: null }]);
-  expect(JSON.parse(plain.events()[0]!.after!)).toEqual({ hub: null, schema_version: 5 });
+  expect(JSON.parse(plain.events()[0]!.after!)).toEqual({ hub: null, schema_version: 6 });
   const w = world();
   expect(w.engine.store.hubId()).toBe(w.key.id);
   expect(JSON.parse(w.engine.store.events()[0]!.after!).hub).toBe(w.key.id);

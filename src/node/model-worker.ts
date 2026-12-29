@@ -2,12 +2,14 @@
 // model, through a local command. It enforces the contributor's limits, keeps the
 // lease alive while a call runs, and gives a task back with a reason rather than
 // submit an answer that did not check out.
-import { PROPOSE_TASK, READING_TASK, SCREEN_TASK, type ReadingAnswers } from "../protocol/index.ts";
+import { CANNOT_TELL, GOAL_TASK, type Proposal, PROPOSE_TASK, READING_TASK, SCREEN_TASK, type ReadingAnswers, screenQuestions } from "../protocol/index.ts";
 import type { HubClient } from "./client.ts";
 import { runCommand } from "./command.ts";
 import {
   type Checked,
   claimFrom,
+  goalFrom,
+  goalRequest,
   isReadingPacket,
   packetProblem,
   proposalFrom,
@@ -64,7 +66,7 @@ const SLOWEST = 12;
 const MAX_UNREAD = 3;
 
 /** Where the answer goes in what is handed in; any other task hands in claims. */
-const PAYLOAD: Record<string, string> = { [PROPOSE_TASK]: "proposal", [SCREEN_TASK]: "answers" };
+const PAYLOAD: Record<string, string> = { [PROPOSE_TASK]: "proposal", [SCREEN_TASK]: "answers", [GOAL_TASK]: "goal" };
 
 interface Leased {
   lease: { uid: string; ttl_ms: number; expires_at: number; hard_deadline: number | null };
@@ -88,27 +90,32 @@ export async function runModelWorker(client: HubClient, options: ModelWorkerOpti
   };
 
   /** What the model is asked for this lease, and how its reply is checked. */
-  function exchange({ review, task }: Leased, snapshot: string, text: Uint8Array): { request: (problem?: string) => object; check: (reply: Record<string, unknown>) => Checked<unknown> } {
+  function exchange({ review, task }: Leased, snapshot: string, text: Uint8Array): { request: (problem?: string) => object; check: (reply: Record<string, unknown>) => Checked<unknown> | Promise<Checked<unknown>> } {
+    if (task.type === GOAL_TASK) return { request: (problem) => goalRequest(task.spec, problem), check: goalFrom };
     if (review && isReadingPacket(review)) return { request: (problem) => readingReviewRequest(review, problem), check: (reply) => readingReviewFrom(reply, review) };
     if (review) return { request: (problem) => reviewRequest(review, problem), check: (reply) => reviewFrom(reply, review) };
-    if (task.type === PROPOSE_TASK) return { request: (problem) => proposeRequest(task.spec, snapshot, text, problem), check: (reply) => proposalFrom(reply, task.spec) };
-    if (task.type === SCREEN_TASK) return { request: (problem) => screenRequest(task.spec, snapshot, text, problem), check: screeningFrom };
+    if (task.type === PROPOSE_TASK) return { request: (problem) => proposeRequest(task.spec, snapshot, text, problem), check: (reply) => proposalFrom(reply, task.spec, client.newSource) };
+    if (task.type === SCREEN_TASK) return { request: (problem) => screenRequest(task.spec, snapshot, text, problem), check: (reply) => screeningFrom(reply, task.spec) };
     const [ask, from] = task.type === READING_TASK ? [readingRequest, readingFrom] : [workRequest, claimFrom];
     return { request: (problem) => ask(task.spec, snapshot, text, problem), check: (reply) => from(reply, task.spec, snapshot, text) };
   }
 
   /** Asks the model until an answer checks out, a limit is hit, or the lease's calls are used up. */
   async function answer(got: Leased, hardStop: number, lease: AbortSignal): Promise<Ending> {
-    const snapshot = got.review?.claim.snapshot ?? got.task.spec.inputs?.[0]?.snapshot;
-    if (!snapshot) return { release: "the task names no snapshot" };
+    const goal = got.task.type === GOAL_TASK;
+    const snapshot = goal ? "" : (got.review?.claim.snapshot ?? got.task.spec.inputs?.[0]?.snapshot);
+    if (snapshot === undefined) return { release: "the task names no snapshot" };
     try {
-      if (!texts.has(snapshot)) texts.set(snapshot, await client.snapshot(snapshot));
+      if (!goal && !texts.has(snapshot)) texts.set(snapshot, await client.snapshot(snapshot));
     } catch (error) {
+      // A source somebody only proposed: that it cannot be read here is what the screening is for.
+      const proposal = got.task.type === SCREEN_TASK ? (got.task.spec.params!.proposal as Proposal) : undefined;
+      if (proposal?.new_source) return { payload: { answers: Object.fromEntries(screenQuestions(proposal).map(({ key }) => [key, CANNOT_TELL])) }, model: "scripted", version: "1" };
       const why = `the source could not be read: ${(error as Error).message}`;
       // Handing back task after task would use up the attempts other nodes could make.
       return { release: why, stop: ++unread < MAX_UNREAD ? undefined : { why, fault: true } };
     }
-    const text = texts.get(snapshot)!;
+    const text = texts.get(snapshot) ?? new Uint8Array();
     const mismatch = got.review && packetProblem(got.review, text);
     if (mismatch) return { release: `the review packet is not usable: ${mismatch}` };
 
@@ -156,7 +163,7 @@ export async function runModelWorker(client: HubClient, options: ModelWorkerOpti
       if (!got.review && result.reply.quote === null) return { release: "the model found no passage that fits" };
       if (!got.review && result.reply.reading === null) return { release: "the model could not tell what the passage says" };
       if (got.task.type === PROPOSE_TASK && result.reply.question === null) return { release: "nothing worth asking next" };
-      const checked = check(result.reply);
+      const checked = await check(result.reply);
       if (model.ok && checked.ok) {
         return { payload: got.review ? checked.value : { [PAYLOAD[got.task.type] ?? "claims"]: got.task.type in PAYLOAD ? checked.value : [checked.value] }, model: model.value.model, version: model.value.version };
       }
@@ -208,7 +215,7 @@ export async function runModelWorker(client: HubClient, options: ModelWorkerOpti
           ? await client.readingReview(uid, got.review, payload as ReadingAnswers, by, version)
           : await client.review(uid, got.review, payload as { answer: string; reason: string }, by, version);
       const { model, version: model_version } = ending;
-      say(got.review ? "review" : "work", { ...about, model, model_version, accepted: body.accepted, reason: body.reason, claims: body.claims, review: body.review, proposal: body.proposal, screening: body.screening });
+      say(got.review ? "review" : "work", { ...about, model, model_version, accepted: body.accepted, reason: body.reason, claims: body.claims, review: body.review, proposal: body.proposal, screening: body.screening, goal: body.goal });
     }
     return ending.stop;
   }

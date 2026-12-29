@@ -18,7 +18,7 @@ import { site } from "../site/index.ts";
 import { readAllowList } from "./allow-list.ts";
 import { flags, need } from "./args.ts";
 import { Board } from "./board.ts";
-import { dataPaths, hasReadings, HUB_POLICY, loadOrCreateKey, loadPlanted, loadPlugin, openEngine, readRules, readSources, ROOT } from "./engine.ts";
+import { dataPaths, hasReadings, HUB_POLICY, loadOrCreateKey, loadPlanted, loadPlugin, openEngine, readApproved, readRules, readSources, ROOT } from "./engine.ts";
 import { loadEnrolment, MIN_ACCOUNT_AGE_MS, PLACES, readSignUps, taken, waiting } from "./enrol.ts";
 import { lineUp } from "./quests.ts";
 import { QUEST_LINES, plugin } from "./plugins.ts";
@@ -145,7 +145,7 @@ const again = async (everyMs: number, run: () => unknown) => {
     await Bun.sleep(everyMs);
   }
 };
-if (board) void again(60_000, () => board.refresh());
+void again(60_000, () => (board ? board.refresh() : Promise.all(engine.charter.causes().map((cause) => readApproved(engine, cause.id)))));
 if (signUp !== undefined) {
   void again(300_000, async () => {
     enrolment = await readSignUps({ repo: signUp, path: signUps, known: (id) => (allow as Map<string, string>).has(id), admit: (id, person) => hub.enrol(id, person) });

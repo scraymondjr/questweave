@@ -56,12 +56,10 @@ export interface ReviewPolicy {
   decoys: string[];
 }
 
-/** Lets the swarm add its own follow-up questions, within limits set here once. */
+/** Lets the swarm add its own follow-up questions, for as long as the goal is not reached. */
 export interface FollowUps {
   /** Key of the deliverable that adopted questions become parts of. */
   deliverable: string;
-  /** Questions that may ever be adopted. This is what bounds the work. */
-  max: number;
   /** Adopted questions that may be waiting for an answer at one time. */
   atOnce: number;
 }

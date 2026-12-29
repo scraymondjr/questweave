@@ -144,18 +144,25 @@ Quests in a Quest line need no private file. The hub makes its first tests from 
 
 ### Follow-up questions
 
-A cause with `followUps: {deliverable, max, atOnce}` in its config adds its own questions, with nobody outside asked (`src/allocation/direction.ts`). The three settings are the whole setup: `max` bounds what the swarm may ever add, and so what it can cost.
+A cause with `followUps: {deliverable, atOnce}` in its config adds its own questions, with nobody outside asked (`src/allocation/direction.ts`). **There is no limit on how many**: it goes on until people agree that the goal, the deliverable's `doneCondition`, is reached. `atOnce` is how many added questions may be waiting for an answer. What it costs is bounded by the cap each contributor sets on their own node.
 
 | Step | Who | Rule |
 |---|---|---|
-| **Propose** | Someone idle who passes the exam now | One task per verified reading by somebody else that leaves something open. Two unanswered at a time, one more for each answered |
-| **Screen** | People who may review readings, drawn as reviewers are, never the proposer | Three questions; as many must agree as review a claim. No agreement refuses it |
-| **Choose** | Code | Only while the proposer still passes and the parent is verified. Weight 1/(1 + their adopted questions), drawn with the hub's secret; the log keeps the candidates and weights |
+| **Propose** | Someone idle who passes the exam now | One task per verified reading by somebody else that leaves something open, or any while the last round about the goal found something missing. Two unanswered at a time, one more for each answered |
+| **Screen** | People who may review readings, drawn as reviewers are, never the proposer | Three questions, and a fourth about a new source; as many must agree as review a claim. No agreement refuses it |
+| **Read** | The hub | Only for a new source, once approved: it reads the source at its address and pins it if the text has the fingerprint the proposer gave. Else the question is refused |
+| **Choose** | Code | Only while the proposer still passes and the parent is verified. After three each, nobody has more than a third of those adopted. Weight 1/(1 + their adopted questions), drawn with the hub's secret; the log keeps the candidates and weights |
 | **Answer** | Anyone, as for any reading | The question becomes a part of `deliverable`; the answer links to its parent as `follows_up` |
 
-Newcomers do none of the first two. What they write in `leaves_open` can only prompt a proposal by someone who passed. The log holds every step (`proposal.offer`, `.make`, `.refuse`, `.screen`, `.close`, `.adopt`).
+Newcomers do none of the first two. What they write in `leaves_open` can only prompt a proposal by someone who passed. **A new source** is proposed as its record, made by the proposer's own node. Screeners read it at its address, through `GET /sources/<id>`, before the hub does, so an unscreened proposal cannot make the hub fetch anything. Only public `https` addresses, 500 to 600,000 bytes of text, and no copy is handed out. Once pinned, the hub makes tests from it too, so tests do not run out as a Quest grows.
 
-**Cold-start simulation** (`test/swarm-sim.ts`: scripted people, seven starting questions, room for nine more, honest people wrong 5% of the time; 12 runs a row, so rough figures):
+**The goal** is asked about once the first questions are settled, then after every five new answers, or after any if nothing else is under way. Three people who say yes end the Quest; two who say no do not, and what they miss goes to proposers. They see every answer, so none of those is used to test them later. A Quest nobody has added to for 7 days closes without its goal, so that it does not hold a place for ever.
+
+**Dead ends** (refused, unanswerable or fallen questions) are shown to proposers, so that nobody walks the same path twice.
+
+The log holds every step (`proposal.offer`, `.make`, `.refuse`, `.screen`, `.close`, `.adopt`, `goal.answer`, `goal.close`).
+
+**Cold-start simulation, run when a cause could add nine questions at most** (`test/swarm-sim.ts`: scripted people, seven starting questions, room for nine more, honest people wrong 5% of the time; 12 runs a row, so rough figures):
 
 | People | Loop started | Questions added, average | Junk among them, all runs |
 |---|---|---|---|

@@ -346,9 +346,9 @@ export function charterRefusal(config: CauseConfig): QueueError | null {
     return invalid(`a claim needs at least ${MIN_REVIEWERS} reviewers`);
   }
   if (config.followUps) {
-    const { deliverable, max, atOnce } = config.followUps;
+    const { deliverable, atOnce } = config.followUps;
     if (!seen.has(deliverable)) return invalid(`followUps: no deliverable ${deliverable}`);
-    if (![max, atOnce].every((n) => Number.isInteger(n) && n > 0)) return invalid("followUps: max and atOnce must be positive whole numbers");
+    if (!Number.isInteger(atOnce) || atOnce < 1) return invalid("followUps: atOnce must be a positive whole number");
     if (![...templates].some((key) => config.templates!.find((t) => t.key === key)!.type === READING_TASK)) return invalid(`followUps grow out of "${READING_TASK}" tasks, and there are none`);
   }
   return null;
