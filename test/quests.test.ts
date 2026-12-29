@@ -291,6 +291,9 @@ test("the website shows quests as text and its links work, and strangers cannot 
     expect([...seen.values()].join("")).not.toContain("Later <b>");
     expect(seen.get("/api")).toContain("POST /v1/lease/next");
     expect(seen.get("/node-trust")).toContain("One account is not proof of one human");
+    // The pages allow no styles but those in the stylesheet.
+    expect([...seen].filter(([path, body]) => path !== "/site.css" && /<style|style="/.test(body))).toEqual([]);
+    expect(seen.get("/site.css")).toContain(".nt-box");
     expect((await fetch(`${at}/nowhere`)).status).toBe(404);
     const post = (i: number) => fetch(`${at}/v1/register`, { method: "POST", body: "{}", headers: { "x-caller": `c-${i}` } });
     const before = w.engine.store.events().length;

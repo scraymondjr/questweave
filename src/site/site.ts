@@ -54,6 +54,8 @@ export interface Page {
   body: string;
 }
 
+/** A picture brings its own styles, for where it is shown by itself. Here they go in the stylesheet, since pages allow no others. */
+const PICTURE_STYLE = /<style>([\s\S]*?)<\/style>/;
 const CSS = readFileSync(join(import.meta.dir, "site.css"), "utf8");
 /** One answer from a test run with real models, with its two reviews. Its words are unchanged. */
 const EXAMPLE = JSON.parse(readFileSync(join(import.meta.dir, "example.json"), "utf8")) as Example;
@@ -93,7 +95,7 @@ const pennant = (n: number) => `<span class="pennant" aria-hidden="true">${n}</s
 
 /** The page at a path, or null if there is none. */
 export function site(s: SiteInput, path: string): Page | null {
-  if (path === "/site.css") return { type: "text/css; charset=utf-8", body: CSS };
+  if (path === "/site.css") return { type: "text/css; charset=utf-8", body: CSS + PICTURE_STYLE.exec(s.trustPicture)![1] };
   if (path === "/copy.js") return { type: "text/javascript; charset=utf-8", body: COPY_SCRIPT };
   const page = (title: string, nav: string, body: string): Page => ({ type: "text/html; charset=utf-8", body: layout(s, title, nav, body) });
   if (path === "/") return page(`${PROJECT_NAME}: put your spare AI to work on public questions`, "", home(s));
@@ -402,7 +404,7 @@ function api(s: SiteInput): string {
 }
 
 /** docs/NODE-TRUST.md as a page, with its picture in the page so that it takes the page's colours. */
-const trust = (s: SiteInput): string => doc(s, "How nodes are trusted", s.trust.replace(/!\[[^\]]*\]\([^)]*\)/, () => `<div class="picture" tabindex="0">${s.trustPicture.replace(/\n/g, "")}</div>`));
+const trust = (s: SiteInput): string => doc(s, "How nodes are trusted", s.trust.replace(/!\[[^\]]*\]\([^)]*\)/, () => `<div class="picture" tabindex="0">${s.trustPicture.replace(PICTURE_STYLE, "").replace(/\n/g, "")}</div>`));
 
 /** A file from docs/ as a page under Run a node. */
 function doc(s: SiteInput, title: string, markdown: string): string {

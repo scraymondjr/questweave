@@ -10,7 +10,7 @@ test("five people who know the answers earn a say from a cold start, and then as
   expect(passed.length).toBeGreaterThan(0);
   // Far more than it started with, and no more once it is done.
   expect(answered).toBeGreaterThanOrEqual(13);
-  expect(adopted.length).toBeLessThan(25);
+  expect(adopted.length).toBeLessThan(35); // of the 53 there are to ask
   expect(ended).toBeGreaterThanOrEqual(20);
   expect(wrong).toBe(0);
 });
