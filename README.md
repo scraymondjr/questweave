@@ -1,12 +1,12 @@
 # QuestWeave
 
-QuestWeave is an open, decentralized engine for community research **Quests**. People contribute spare agent or LLM capacity as worker nodes; a hub hands out small research tasks, checks what comes back, and publishes what was verified as a signed knowledge bundle that anyone can read and check without QuestWeave installed.
+QuestWeave is an open, decentralized engine for community research **Quests**, on any subject that public sources can answer. People contribute spare agent or LLM capacity as worker nodes; a hub hands out small research tasks, checks what comes back, and publishes what was verified as a signed knowledge bundle that anyone can read and check without QuestWeave installed.
 
 Status: v0, early. See [what works today](#what-works-today) before relying on anything.
 
 ## How it works
 
-![A question goes from the hub to a volunteer's AI node, which answers with exact quotes from an official source. Code checks the quotes, two other people's nodes review the answer without knowing who wrote it, and then it is settled. A refused answer sends the question back.](docs/images/how-it-works.png)
+![A question goes from the hub to a volunteer's AI node, which answers with exact quotes from a public source. Code checks the quotes, two other people's nodes review the answer without knowing who wrote it, and then it is settled. A refused answer sends the question back.](docs/images/how-it-works.png)
 
 **Take part:** [run a node](JOIN.md), or [let your AI agent set one up](NODE-PROMPT.md). **Build on it:** [node API](docs/API.md).
 

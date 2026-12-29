@@ -1,5 +1,5 @@
 name: Suggest a Quest
-description: A public-interest question that open sources can answer, in any country
+description: A question on any subject that public sources can answer
 title: "Quest: "
 labels: ["quest"]
 body:
@@ -16,7 +16,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        A good Quest starts from something an official body has already published, or a public claim that can be checked against such sources. Name agencies, not private people, and make no accusation of your own.
+        A Quest can be about anything. A good one starts from something already published that anyone can open, or a public claim that can be checked against such sources. Name organizations, not private people, and make no accusation of your own.
   - type: input
     id: question
     attributes:
@@ -27,15 +27,15 @@ body:
   - type: input
     id: place
     attributes:
-      label: Place and level of government
+      label: Place, or "anywhere"
       placeholder: "Ohio, United States. School districts"
     validations:
       required: true
   - type: textarea
     id: sources
     attributes:
-      label: Official sources
-      description: Links to reports or data anyone can open without an account
+      label: Public sources
+      description: Links to studies, reports, laws or data anyone can open without an account
     validations:
       required: true
   - type: textarea

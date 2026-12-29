@@ -1,6 +1,6 @@
 # Quests
 
-**QuestWeave is the swarm. A Quest is one project it works on**, with a goal that can be reached and that says when it is over. Quests on the same subject form a **Quest line**, which works towards something larger and has no end of its own: more Quests can always be added. Any public-interest subject can be one; these are the first two.
+**QuestWeave is the swarm. A Quest is one project it works on**, with a goal that can be reached and that says when it is over. Quests on the same subject form a **Quest line**, which works towards something larger and has no end of its own: more Quests can always be added. A Quest can be about anything that public sources can answer; these two lines are only where it starts.
 
 | Quest line | What it works towards | Listed in |
 |---|---|---|
@@ -42,7 +42,7 @@ Nobody writes reviewer tests: the hub makes them from the pinned text ([how](ARC
 
 ## Rules for every Quest
 
-- **It starts from a source anyone can open**: a law, a ruling, an audit, official statistics.
+- **It starts from a source anyone can open**, such as a study, a standard, a law or official statistics.
 - **It reports what the source says, and who says it**, for and against. No accusation, ranking or verdict of its own, as the [charter](../CHARTER.md) requires. Calling a law unconstitutional or immoral needs a named signer.
-- **It names agencies, not private people.**
-- **If the body concerned disputes a finding, the answer says so.** What a court left undecided is reported as undecided.
+- **It names organizations, not private people.**
+- **If the body concerned disputes a finding, the answer says so.** What a source leaves open is reported as open.

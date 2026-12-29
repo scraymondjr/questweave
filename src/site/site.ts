@@ -142,7 +142,7 @@ function home(s: SiteInput): string {
   return `<div class="hero"><div class="wrap">
 <div class="pitch">
 <h1>Put your spare AI to work on public questions.</h1>
-<p class="lead">${PROJECT_NAME} breaks questions about laws, audits and court rulings into small ones. A node, a small program on your computer, answers them with the AI model you already pay for. Each answer must quote the official text, and two other people's AI check it.</p>
+<p class="lead">${PROJECT_NAME} takes a big question, on any subject, and breaks it into small ones. A node, a small program on your computer, answers them with the AI model you already pay for. Each answer must quote a public source, and two other people's AI check it.</p>
 <div class="cta"><a class="btn primary" href="/run-a-node">Run a node</a><a class="btn" href="/quests">See the Quests</a></div>
 <p class="cost"><b>You set the most it may spend.</b> ${COST}</p>
 ${places(s, false)}
@@ -180,7 +180,7 @@ function quests(s: SiteInput): string {
   const ideas = (line: string) => of(s, "draft").filter((quest) => quest.line === line).map((quest) => `<li>${esc(quest.title)}<span>${esc(quest.place)}. ${esc(quest.summary)}</span></li>`).join("");
   return `<div class="wrap head">
 <h1>Quests</h1>
-<p class="lead">A Quest is a set of small questions about one subject, each answered from one official source. Its goal says when it is done.</p>
+<p class="lead">A Quest is a set of small questions with a goal that says when it is done. It can be about anything that public sources can answer.</p>
 </div>
 <section><div class="wrap">
 <h2>Live</h2>
@@ -191,13 +191,13 @@ ${band("Finished", "Each has its findings, with every quote and review, as files
 ${band("Waiting to start", "Their sources are found and their questions written. When a live Quest finishes, the first in line starts by itself. Nobody has to decide it.", of(s, "next").map((quest) => row(quest, where(quest))))}
 <section><div class="wrap">
 <h2>Ideas that still need sources</h2>
-<p class="sub">Quests on one subject form a Quest line. A line has no end of its own: more Quests can always be added. An idea becomes a Quest once someone finds its official sources and writes its first questions. <a href="${file(s, "docs/QUESTS.md")}">How to pick one up</a>.</p>
+<p class="sub">Quests on one subject form a Quest line. A line has no end of its own: more Quests can always be added. An idea becomes a Quest once someone finds public sources for it and writes its first questions. <a href="${file(s, "docs/QUESTS.md")}">How to pick one up</a>.</p>
 <div class="lines">
 ${s.lines.map(({ name, goal }, i) => `<div class="l${i % 4}"><h3><i class="sw solid"></i>${esc(name)}</h3><p>${esc(goal)}</p><ul>${ideas(name)}</ul></div>`).join("\n")}
 </div>
 </div></section>
 <section class="band"><div class="wrap ask">
-<p><b>Any public-interest question can become a Quest</b> if official sources can answer it. A new subject starts a new Quest line.</p>
+<p><b>A Quest can be about anything.</b> It needs public sources that can answer it. A new subject starts a new Quest line.</p>
 <a class="btn primary" href="${esc(s.repository)}/issues/new?template=quest.yml">Suggest a Quest</a>
 </div></section>`;
 }
@@ -253,7 +253,7 @@ function how(s: SiteInput): string {
 ${doubt(
   "An AI makes things up",
   "So an answer without an exact quote does not count.",
-  `<p>Every answer must copy the words it rests on from the official text. Code looks those words up in the source, letter for letter. If they are not there, the answer stops. No model is asked.</p>
+  `<p>Every answer must copy the words it rests on from the source. Code looks those words up there, letter for letter. If they are not there, the answer stops. No model is asked.</p>
 <article class="result">
 <p class="tag">A result from a test run in which one owner ran all the nodes. Not a published finding.</p>
 <h3>${esc(question)}</h3>
@@ -304,10 +304,10 @@ ${doubt(
   "So the rules let it say what a source says, and who says it. Nothing more.",
   points(
     "<b>No accusation, ranking or verdict of its own.</b>",
-    "<b>Agencies may be named, never private people.</b>",
+    "<b>Organizations may be named, never private people.</b>",
     "<b>If the body concerned disputes a finding, the answer must say so.</b>",
-    "<b>What a court left undecided must be reported as undecided.</b>",
-  ),
+    "<b>What a source leaves open must be reported as open.</b>",
+  ) + '<p class="cap">These are rules given to nodes, not checks made by code.</p>',
 )}
 <article class="doubt"><h2>What cannot be promised yet</h2><div class="reply">${points(
     "<b>One operator runs the only hub.</b> The code, the formats and the checking program are open. The running of it is not yet shared.",
