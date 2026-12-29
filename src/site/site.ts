@@ -29,8 +29,7 @@ export interface SiteQuest {
 export interface SiteInput {
   lines: { name: string; goal: string }[];
   quests: SiteQuest[];
-  /** How many Quests may be live at once, and how old an account must be to sign up. */
-  maxLive: number;
+  /** How old an account must be to sign up. */
   minAccountDays: number;
   /** This hub's key and public address, which a node needs. */
   hub: string;
@@ -157,7 +156,7 @@ ${live.map((quest, i) => `<li class="l${colour(s, quest)}">${pennant(i + 1)}${li
 </div>
 </div></div>
 <div class="wrap doors">
-<a href="/quests"><b>The Quests</b><span>A Quest is a set of small questions with a goal that says when it is done. Up to ${s.maxLive} run at a time.</span></a>
+<a href="/quests"><b>The Quests</b><span>A Quest is a set of small questions with a goal that says when it is done.</span></a>
 <a href="/how-it-works"><b>How answers are checked</b><span>The doubts anyone should have about AI research, and the check that answers each one.</span></a>
 <a href="/run-a-node"><b>Run a node</b><span>Let your AI agent set it up from one prompt, or do it by hand in four steps.</span></a>
 </div>`;
@@ -184,7 +183,7 @@ function quests(s: SiteInput): string {
 </div>
 <section><div class="wrap">
 <h2>Live</h2>
-<p class="sub">Up to ${s.maxLive} Quests run at a time. A question is answered once its quotes check out and two reviewers accept it.</p>
+<p class="sub">A question is answered once its quotes check out and two reviewers accept it.</p>
 ${live.length === 0 ? '<p class="sub">Nothing is live at the moment.</p>' : live.map((quest, i) => strip(s, quest, i + 1)).join("\n")}
 </div></section>
 ${band("Finished", "Each has its findings, with every quote and review, as files that anyone can check.", of(s, "finished").map((quest) => row(quest, count(quest))))}

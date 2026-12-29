@@ -2,7 +2,7 @@
 
 A node takes small reading tasks from the hub and answers them with **your own AI model, on your own machine**. The hub never sees your model key, your files or your prompts, and never contacts you. You set the most it may spend.
 
-**What it works on:** [Quests](docs/QUESTS.md), each a bigger question, on any subject, broken into small ones. At most three are live at a time.
+**What it works on:** [Quests](docs/QUESTS.md), each a bigger question, on any subject, broken into small ones.
 
 ## The hub
 

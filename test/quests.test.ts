@@ -251,7 +251,7 @@ test("the website shows quests as text and its links work, and strangers cannot 
   const { w, board } = await garden(join(tmp, "page"));
   const api = readFileSync(join(ROOT, "docs/API.md"), "utf8");
   const page = (path: string) =>
-    site({ lines: [{ name: "Gardens", goal: "Grow" }], quests: board.view(), maxLive: 3, minAccountDays: 90, hub: w.key.id, url: "http://x", repository: "https://github.com/a/r", places: { taken: 1, all: 25, waiting: 0 }, api }, path);
+    site({ lines: [{ name: "Gardens", goal: "Grow" }], quests: board.view(), minAccountDays: 90, hub: w.key.id, url: "http://x", repository: "https://github.com/a/r", places: { taken: 1, all: 25, waiting: 0 }, api }, path);
   const server = serveHub(w.hub, { port: 0, callerHeader: "x-caller", page });
   try {
     const at = `http://127.0.0.1:${server.port}`;

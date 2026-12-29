@@ -17,7 +17,7 @@ import { Hub, serveHub } from "../api/index.ts";
 import { site } from "../site/index.ts";
 import { readAllowList } from "./allow-list.ts";
 import { flags, need } from "./args.ts";
-import { Board, LIVE_QUESTS } from "./board.ts";
+import { Board } from "./board.ts";
 import { dataPaths, hasReadings, HUB_POLICY, loadOrCreateKey, loadPlanted, loadPlugin, openEngine, readRules, readSources, ROOT } from "./engine.ts";
 import { loadEnrolment, MIN_ACCOUNT_AGE_MS, PLACES, readSignUps, taken, waiting } from "./enrol.ts";
 import { lineUp } from "./quests.ts";
@@ -110,7 +110,6 @@ const page = (path: string) =>
     {
       lines,
       quests: board!.view(),
-      maxLive: LIVE_QUESTS,
       minAccountDays: MIN_ACCOUNT_AGE_MS / 86_400_000,
       hub: hub.id,
       url: args["public-url"] ?? `http://127.0.0.1:${server.port}`,
