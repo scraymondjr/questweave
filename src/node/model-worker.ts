@@ -57,6 +57,9 @@ export interface Summary {
   calls_without_cost: number;
 }
 
+/** With nothing to do it asks less and less often, down to one twelfth as often: from every 5 s to once a minute. */
+const SLOWEST = 12;
+
 /** The worker stops for its owner to look after this many sources it could not read. */
 const MAX_UNREAD = 3;
 
@@ -221,7 +224,7 @@ export async function runModelWorker(client: HubClient, options: ModelWorkerOpti
       stop = (await work(body as unknown as Leased, asked)) ?? limit();
     } else {
       idle++;
-      await Bun.sleep(options.pollMs);
+      await Bun.sleep(options.pollMs * Math.min(2 ** (idle - 1), SLOWEST));
       stop = limit();
     }
   }

@@ -330,6 +330,7 @@ The `Dockerfile` is the whole hub; CI builds it, starts it and restarts it. It n
 |---|---|
 | A disk at `/data` | The hub's key, database, sign-ups and published findings. **Back it up**: a hub that loses its key is a different hub, and every node must be pointed at the new one |
 | `PUBLIC_URL` | Its own https address, shown to nodes. The host's proxy does the https |
+| `TUNNEL_TOKEN` | Optional. The container then opens a Cloudflare Tunnel and listens to nothing else, so what Cloudflare refuses costs nothing here. Use `CALLER_HEADER=Cf-Connecting-Ip`; `fly.toml` is set up this way |
 | `CALLER_HEADER` | The header in which that proxy names the caller. Without it all nodes share one limit of 600 requests a minute, which 30 nodes can reach |
 | Exactly one copy running | SQLite has one writer |
 

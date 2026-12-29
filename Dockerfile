@@ -6,7 +6,10 @@ RUN bun install --frozen-lockfile --production
 COPY src ./src
 COPY snapshots ./snapshots
 COPY PROTOCOL.md ./
+COPY deploy ./deploy
+# Used only when TUNNEL_TOKEN is set.
+COPY --from=cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4 /usr/local/bin/cloudflared /usr/local/bin/
 ENV PORT=8080
 # CALLER_HEADER names the header in which the host's proxy gives the caller's address, such as Fly-Client-IP.
 # Set it only if that proxy is the only way in. Without it all callers share one request limit.
-CMD exec bun src/app/hub-main.ts --data /data --quests kyc,citizen-doge --sign-up scraymondjr/questweave --host 0.0.0.0 --port "$PORT" --public-url "$PUBLIC_URL" ${CALLER_HEADER:+--caller-header "$CALLER_HEADER"}
+CMD ["deploy/start.sh"]
