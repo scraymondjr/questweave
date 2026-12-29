@@ -119,7 +119,7 @@ test("the database itself refuses a cross-cause link and a second active lease",
   ).toThrow("FOREIGN KEY");
   queue.leaseNext("a");
   expect(() =>
-    queue.db.run("INSERT INTO leases (uid, cause_id, task_id, node_id, granted_at, expires_at, heartbeat_at) VALUES ('second', ?, ?, 'b', 0, 9999, 0)", [causeId, taskId]),
+    queue.db.run("INSERT INTO leases (uid, cause_id, task_id, node_id, person, granted_at, expires_at, heartbeat_at) VALUES ('second', ?, ?, 'b', 'b', 0, 9999, 0)", [causeId, taskId]),
   ).toThrow("UNIQUE");
 });
 

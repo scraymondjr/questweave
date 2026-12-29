@@ -1,0 +1,18 @@
+{
+  "snapshots": [
+    {
+      "key": "portland-hotline-2026-08",
+      "title": "Portland City Auditor, Fraud Hotline: Poor contract planning by City Operations resulted in waste and inefficiency (August 2026)",
+      "url": "https://www.portland.gov/auditor/fraud-hotline/news/2026/8/19/poor-contract-planning-city-operations-resulted-waste-and",
+      "retrieved_at": "2026-12-27T20:52:45.436Z",
+      "raw_sha256": "sha256:41d37ab8c855f64d3a3a688decfd5a2938ed8f3d3196eb7ad2c25e8847f8b178",
+      "text_sha256": "sha256:1c1d016bc3a1fde6ecebf88970c53b6aa870bd0ad6b7e196eaa9aacf7b5c594c",
+      "extraction": "html-text-v1",
+      "normalizer": "text-v1",
+      "rights_status": "quote_only",
+      "raw_file": "raw/portland-hotline-2026-08.html",
+      "text_file": "text/portland-hotline-2026-08.txt",
+      "note": "Rights: the page carries a City of Portland copyright line, so it is quoted and linked to, not copied."
+    }
+  ]
+}

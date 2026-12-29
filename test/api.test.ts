@@ -4,10 +4,11 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { MAX_SKEW_MS, serveHub } from "../src/api/index.ts";
+import { MAX_SKEW_MS, ROUTES, serveHub } from "../src/api/index.ts";
 import { HubClient } from "../src/node/client.ts";
 import { honestReview, type Packet, type TaskSpec, workClaim } from "../src/node/work.ts";
-import { contentId, generateKeyPair, isUlid, open, seal } from "../src/protocol/index.ts";
+import { readOriginal } from "../src/origin/index.ts";
+import { contentId, generateKeyPair, hexOf, isUlid, open, seal } from "../src/protocol/index.ts";
 import { MAX_LEASE, ops, TTL, world } from "./helpers.ts";
 
 test("a signed request from a registered node is accepted, and the reply is signed by the hub", () => {
@@ -76,7 +77,7 @@ test("the log never takes an attacker-chosen string as an actor", () => {
 
 test("registration is refused for a key the operator has not enrolled", () => {
   const enrolled = generateKeyPair();
-  const w = world(undefined, { allow: [enrolled.id] });
+  const w = world(undefined, { allow: new Map([[enrolled.id, "p-1"]]) });
   const stranger = w.node("stranger");
   expect(stranger.register()).toMatchObject({ status: 403, body: { ok: false, error: "not_enrolled" } });
   expect(stranger.call("lease/next")).toMatchObject({ status: 401, body: { error: "unregistered" } });
@@ -170,6 +171,18 @@ test("an accepted result keeps the node's signature and the exact text it covers
   expect(w.hub.auditResultSignatures().problems[0]).toContain("signed payload differs");
 });
 
+test("a review whose published statement is not signed by the reviewer is refused, and the lease is kept", () => {
+  const w = world();
+  const [worker, reviewer] = [w.node("worker"), w.node("reviewer")];
+  worker.register();
+  reviewer.register();
+  worker.step(["note_fact"]);
+  const leased = reviewer.lease(["review"])!;
+  const send = (review_sig: unknown) => reviewer.call("result", { lease: leased.lease.uid, payload: { answer: "not_supported" }, model: "scripted", model_version: "1", review_sig }).body;
+  for (const sig of [undefined, "x", seal(reviewer.key, "ClaimReview", 1, { answer: "not_supported" }).sig]) expect(send(sig)).toMatchObject({ accepted: false, reason: "bad_review_signature" });
+  expect(reviewer.result(leased.lease.uid, { answer: "not_supported" }).body.accepted).toBe(true);
+});
+
 // --- The real HTTP server ---
 
 const dir = mkdtempSync(join(tmpdir(), "hub-http-"));
@@ -189,6 +202,10 @@ test("HTTP: the hub listens on loopback only and describes itself in a signed do
   const info = open(await (await fetch(`${url}/v1/hub`)).json());
   if (!info.ok) throw new Error("unsigned hub info");
   expect(info.envelope.signer).toBe(w.hub.id);
+  const rules = new Uint8Array(await (await fetch(`${url}/v1/protocol`)).arrayBuffer());
+  const text = new TextDecoder().decode(rules);
+  for (const word of [...Object.keys(ROUTES), "paused", "suspended", "not_enrolled", "replay", "stale", "wrong_hub"]) expect(text).toContain(word);
+  expect(info.envelope.body.protocol).toEqual({ version: "6", sha256: contentId(rules) });
   expect(info.envelope.body).toMatchObject({ api: 1, causes: [{ key: "garden-guide", charter_hash: w.loaded.cause.charterHash }] });
 });
 
@@ -208,7 +225,7 @@ test("HTTP: a worker registers, pulls work, fetches its snapshot by hash, and su
   await reviewer.register({});
   const review = (await reviewer.leaseNext({ types: ["review"] })).body as unknown as { lease: { uid: string }; review: Packet };
   const answer = honestReview(review.review, await reviewer.snapshot(review.review.claim.snapshot));
-  expect((await reviewer.result(review.lease.uid, answer, "scripted", "1")).body.accepted).toBe(true);
+  expect((await reviewer.review(review.lease.uid, review.review, answer, "scripted", "1")).body.accepted).toBe(true);
 });
 
 test("HTTP: bad requests get an error status and a signed, logged refusal", async () => {
@@ -235,13 +252,35 @@ test("HTTP: snapshots are served by content id, and a client rejects bytes that 
   expect((await fetch(`${url}/v1/snapshots/sha256:${"0".repeat(64)}`)).status).toBe(404);
   expect((await fetch(`${url}/v1/snapshots/not-an-id`)).status).toBe(404);
   // A hub (or anything in between) that answers with other bytes is caught by the node itself.
-  const liar = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response("other bytes") });
+  const liar = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: (request) => (request.url.includes("/sources/") ? Response.json(w.hub.source(id)) : new Response("other bytes")) });
   try {
     const client = new HubClient(`http://127.0.0.1:${liar.port}`, w.hub.id, generateKeyPair());
     await expect(client.snapshot(id)).rejects.toThrow("different hash");
   } finally {
     await liar.stop(true);
   }
+});
+
+test("HTTP: a source without a kept copy is linked to, not handed out; a node reads it itself and takes only the pinned text", async () => {
+  const text = new TextEncoder().encode("Water the beds at dawn.\n");
+  const id = contentId(text);
+  const body = { key: "linked", title: "Linked", url: "https://localhost/beds.txt", retrieved_at: "2026-12-28T00:00:00.000Z", raw_sha256: id, text_sha256: id, extraction: "as-is", normalizer: "text-v1", rights_status: "quote_only" };
+  w.engine.evidence.pinSnapshot(w.causeId, body, text);
+  expect((await fetch(`${url}/v1/snapshots/${id}`)).status).toBe(404);
+  expect((await fetch(`${url}/v1/sources/sha256:${"0".repeat(64)}`)).status).toBe(404);
+  const reply = open(await (await fetch(`${url}/v1/sources/${id}`)).json());
+  expect(reply.ok && reply.envelope.body.source).toEqual(body);
+  // The link comes from the hub, so a node follows it only to a public address.
+  await expect(new HubClient(url, w.hub.id, generateKeyPair()).snapshot(id)).rejects.toThrow("not a public https address");
+  for (const link of ["http://example.org/", "https://127.0.0.1/", "https://[::1]/", "https://printer.local/", "https://example.org:8443/", "file:///etc/hosts"]) await expect(readOriginal({ ...body, url: link })).rejects.toThrow("not a public https address");
+  // What it read before it finds in its own folder, and a file that was changed there is not used.
+  const folder = mkdtempSync(join(tmpdir(), "sources-"));
+  const client = new HubClient(url, w.hub.id, generateKeyPair(), undefined, folder);
+  writeFileSync(join(folder, `${hexOf(id)}.txt`), text);
+  expect(await client.snapshot(id)).toEqual(text);
+  writeFileSync(join(folder, `${hexOf(id)}.txt`), "Water them at noon.\n");
+  await expect(client.snapshot(id)).rejects.toThrow("not a public https address");
+  rmSync(folder, { recursive: true });
 });
 
 test("HTTP: the commons folder is served read-only and nothing outside it is reachable", async () => {

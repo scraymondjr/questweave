@@ -3,7 +3,7 @@
 // before a single row is written, and deterministic receipts are re-run here.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { runChecker, verifyBundle } from "../protocol/index.ts";
+import { evidenceFor, reviewProblems, runChecker, verifyBundle } from "../protocol/index.ts";
 import type { Evidence } from "./evidence.ts";
 
 /** Reads every file under a folder into memory, keyed by its path with "/" separators. */
@@ -22,6 +22,7 @@ export function readBundleDir(dir: string): Map<string, Uint8Array> {
 export interface ImportReport {
   ok: boolean;
   problems: string[];
+  warnings: string[];
   hub: string | null;
   manifest: string | null;
   imported: string[];
@@ -43,12 +44,15 @@ export function importBundle(
   files: Map<string, Uint8Array>,
   expectHub: string,
   actor = "owner",
+  /** Texts the bundle leaves out, read at their sources, by content id. */
+  texts = new Map<string, Uint8Array>(),
 ): ImportReport {
   const store = evidence.store;
   const bundle = verifyBundle(files, expectHub);
   const report: ImportReport = {
     ok: bundle.ok,
     problems: bundle.problems,
+    warnings: bundle.warnings,
     hub: bundle.manifest?.hub ?? null,
     manifest: bundle.manifestId,
     imported: [],
@@ -66,23 +70,35 @@ export function importBundle(
     }
     const hub = bundle.manifest.hub;
     for (const source of bundle.sources) {
-      const text = bundle.texts.get(source.body.text_sha256);
+      const text = bundle.texts.get(source.body.text_sha256) ?? texts.get(source.body.text_sha256);
       if (text) evidence.pinSnapshot(causeId, source.body, text, hub);
       else evidence.recordSource(causeId, source.body, hub);
     }
     const held = new Set<string>();
     for (const claim of bundle.claims) {
+      if (evidence.notSafeToQuote(claim.body.snapshot)) {
+        report.skipped.push({ claim: claim.id, reason: "its source is marked not safe to quote here" });
+        continue;
+      }
       let rerun: string = bundle.reruns.get(claim.id) ?? "unavailable";
       if (rerun === "unavailable") {
         // The bundle may not carry this text; a copy pinned here with the same hash serves as well.
         const local = evidence.snapshotText(claim.body.snapshot);
         const receipts = bundle.receipts.filter((receipt) => receipt.body.claim === claim.id);
-        if (local && receipts.every((receipt) => runChecker(receipt.body.checker, local, claim.body)?.outcome === receipt.body.outcome)) {
+        // With the text at hand, the words reviewers took from the section can be checked too.
+        const reviewsHold = (text: Uint8Array) =>
+          !claim.body.reading ||
+          reviewProblems(evidenceFor(claim, bundle, text), bundle.reviews.filter((review) => review.body.claim === claim.id), (key) => bundle.people.get(key), bundle.manifest!.review!, hub).length === 0;
+        if (local && receipts.every((receipt) => runChecker(receipt.body.checker, local, claim.body)?.outcome === receipt.body.outcome) && reviewsHold(local)) {
           rerun = "pass_local_snapshot";
         }
       }
       if (rerun === "unavailable") {
-        report.skipped.push({ claim: claim.id, reason: "snapshot text is not in the bundle or pinned here, so its checks cannot be re-run" });
+        report.skipped.push({ claim: claim.id, reason: "its source text is not in the bundle, held here or readable at its link, so its checks cannot be re-run" });
+        continue;
+      }
+      if (claim.body.reading?.rests_on?.some((premise) => !held.has(premise))) {
+        report.skipped.push({ claim: claim.id, reason: "a claim it rests on was not imported" });
         continue;
       }
       const receipts = bundle.receipts.filter((receipt) => receipt.body.claim === claim.id).map((receipt) => receipt.id);

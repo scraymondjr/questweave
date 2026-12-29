@@ -70,6 +70,25 @@ export class Store {
     return ulid(now);
   }
 
+  /**
+   * The person who runs a key: the pseudonymous id the operator tied it to, or
+   * the key itself if nobody did (each such key then counts as its own person).
+   */
+  personOf(nodeId: string): string {
+    return this.db.query<{ person: string }, [string]>("SELECT person FROM key_people WHERE node_id = ?").get(nodeId)?.person ?? nodeId;
+  }
+
+  /** Ties a key to a person, once and for good: moving a key would let one person count as two. */
+  bindPerson(nodeId: string, person: string): void {
+    this.write((now) => {
+      const added = this.db.query("INSERT OR IGNORE INTO key_people (node_id, person) VALUES (?, ?)").run(nodeId, person).changes;
+      if (added) this.log(now, null, "engine", "person.bind", `node:${nodeId}`, null, { person });
+      else if (this.personOf(nodeId) !== person) {
+        throw new Error(`key ${nodeId} already belongs to person ${this.personOf(nodeId)} on this hub; it cannot move to ${person}`);
+      }
+    });
+  }
+
   /** The hub key recorded when the log began, or null for a database no hub owns. */
   hubId(): string | null {
     const genesis = this.db.query<{ after: string }, []>("SELECT after FROM events WHERE seq = 1").get();

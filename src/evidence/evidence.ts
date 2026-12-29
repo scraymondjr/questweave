@@ -2,12 +2,14 @@
 // names no cause; the row records which cause holds it, and parts point at it.
 import type { Charter } from "../charter/index.ts";
 import {
+  askOf,
   canonical,
   CLAIM,
   type ClaimBody,
   claimProblem,
   contentId,
   objectId,
+  RESTS_ON,
   SNAPSHOT,
   type SnapshotBody,
 } from "../protocol/index.ts";
@@ -38,6 +40,15 @@ export interface SourceRow {
   origin_hub: string | null;
 }
 
+/** What the task a claim comes from asked for: a table total, or a reading of one source. */
+export interface Asked {
+  table?: unknown;
+  question?: unknown;
+  snapshot?: string;
+  /** Ids of the verified claims it offered to build on. */
+  premises?: string[];
+}
+
 export type Proposed =
   | { ok: true; uid: string; id: number; duplicate: boolean; class: string }
   | { ok: false; reason: string };
@@ -66,7 +77,19 @@ export class Evidence {
         });
         return `snapshot ${body.key}: text hashes to ${actual}, record says ${body.text_sha256}`;
       }
-      if (this.source(causeId, body.text_sha256)) return null;
+      const known = this.source(causeId, body.text_sha256);
+      if (known) {
+        // What this hub's own manifest says now, such as "not safe to quote", replaces what it or another hub said before.
+        if (originHub === null && canonical(known.body) !== canonical(body)) {
+          this.store.db
+            .query("UPDATE sources SET uid = ?, record = ?, rights_status = ? WHERE cause_id = ? AND snapshot = ?")
+            .run(objectId(SNAPSHOT, 1, body), canonical(body), body.rights_status, causeId, body.text_sha256);
+          this.store.log(now, causeId, "engine", "source.update", `snapshot:${body.text_sha256}`, { source: known.uid }, { source: objectId(SNAPSHOT, 1, body) });
+        }
+        // Recorded before without its text, by an import.
+        this.store.db.query("INSERT OR IGNORE INTO snapshot_texts (hash, bytes) VALUES (?, ?)").run(body.text_sha256, text);
+        return null;
+      }
       let key = body.key;
       if (this.sourceByKey(causeId, key)) key = `${key}#${body.text_sha256.slice(7, 15)}`;
       const uid = objectId(SNAPSHOT, 1, body);
@@ -119,6 +142,11 @@ export class Evidence {
     return row ? new Uint8Array(row.bytes) : null;
   }
 
+  /** Whether any source with this text is marked not safe to quote: a misread text is misread whichever cause holds it. */
+  notSafeToQuote(snapshot: string): boolean {
+    return this.store.db.query("SELECT 1 FROM sources WHERE snapshot = ? AND json_extract(record, '$.not_safe_to_quote') = 1").get(snapshot) !== null;
+  }
+
   source(causeId: number, snapshot: string): SourceRow | null {
     return this.sourceWhere("snapshot", causeId, snapshot);
   }
@@ -139,9 +167,11 @@ export class Evidence {
   /**
    * Records a claim a node proposed and points the given parts at it. Refused
    * (and logged) if the body is malformed, its label is not one the cause
-   * configured, or its snapshot is not a source of the cause.
+   * configured, its snapshot is not a source of the cause or is not safe to
+   * quote, or it does not answer what the task `asked`: a true total of other
+   * rows, or a true answer to another question, fills no part.
    */
-  proposeClaim(input: { causeId: number; body: unknown; nodeId: string; resultUid: string; partIds: number[] }): Proposed {
+  proposeClaim(input: { causeId: number; body: unknown; nodeId: string; resultUid: string; partIds: number[]; asked?: Asked }): Proposed {
     const { causeId, nodeId, resultUid, partIds } = input;
     return this.store.write((now) => {
       const refuse = (reason: string): Proposed => {
@@ -154,6 +184,15 @@ export class Evidence {
       const labels = this.charter.config(causeId)?.labels.evidence_type;
       if (labels && !labels.includes(body.evidence_type)) return refuse(`evidence_type ${body.evidence_type} is not configured for this cause`);
       if (!this.source(causeId, body.snapshot)) return refuse("the snapshot is not a pinned source of this cause");
+      if (this.notSafeToQuote(body.snapshot)) return refuse("the source is marked not safe to quote");
+      if (canonical(body.table ? askOf(body.table) : null) !== canonical(input.asked?.table ?? null)) return refuse("the claim does not answer the table question its task asked");
+      if (body.reading?.question !== input.asked?.question) return refuse("the claim does not answer the question its task asked");
+      if (body.reading && body.snapshot !== input.asked?.snapshot) return refuse("the reading quotes another source than its task names");
+      const restsOn = body.reading?.rests_on ?? [];
+      const offered = input.asked?.premises ?? [];
+      if (offered.length > 0 && restsOn.length === 0) return refuse("the claim does not say which earlier results it rests on");
+      if (restsOn.some((premise) => !offered.includes(premise))) return refuse("the claim rests on a result its task did not offer");
+      if (restsOn.some((premise) => this.claim(causeId, premise)?.status !== "verified")) return refuse("a result the claim rests on is no longer verified");
       const uid = objectId(CLAIM, 1, body);
       const existing = this.claim(causeId, uid);
       const id =
@@ -180,6 +219,7 @@ export class Evidence {
           result: resultUid,
           parts,
         });
+        for (const premise of restsOn) this.link(causeId, uid, premise, RESTS_ON, nodeId);
       }
       return { ok: true, uid, id, duplicate: existing !== null, class: body.class };
     });
@@ -228,6 +268,21 @@ export class Evidence {
       )
       .all(partId)
       .map(parseClaim);
+  }
+
+  /** The first verified claim of each part, or null while one of them has none. */
+  premises(partIds: number[]): ClaimRow[] | null {
+    const claims = partIds.flatMap((id) => this.verifiedForPart(id).slice(0, 1));
+    return claims.length === partIds.length ? claims : null;
+  }
+
+  /** The bodies of the claims a claim rests on. */
+  restsOn(causeId: number, body: ClaimBody): ClaimBody[] {
+    return (body.reading?.rests_on ?? []).map((uid) => {
+      const claim = this.claim(causeId, uid);
+      if (!claim) throw new Error(`no claim ${uid}`);
+      return claim.body;
+    });
   }
 
   /** Adds a typed link between two claims of a cause. Returns false if it already existed. */

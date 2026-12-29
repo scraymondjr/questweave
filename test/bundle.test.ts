@@ -1,14 +1,18 @@
 // L8 and the import path: a signed, content-addressed bundle exported by one
 // hub, and imported by a second hub from the files alone.
-import { afterAll, beforeAll, expect, test } from "bun:test";
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
+import { type Plugin, ROOT } from "../src/app/engine.ts";
 import * as kyc from "../src/causes/kyc/index.ts";
-import { importBundle, readBundleDir } from "../src/evidence/index.ts";
-import { canonical, contentId, generateKeyPair, hexOf, MANIFEST, objectId, seal, verifyBundle } from "../src/protocol/index.ts";
+import { importBundle, readBundleDir, readManifest } from "../src/evidence/index.ts";
+import { canonical, contentId, type Envelope, generateKeyPair, hexOf, type KeyPair, MANIFEST, objectId, REVIEW, seal, verifyBundle, verifyText } from "../src/protocol/index.ts";
 import { exportBundle, type ExportResult } from "../src/surfaces/index.ts";
-import { finished, ops, world, type World } from "./helpers.ts";
+import { drain, finished, ops, team, world, type World } from "./helpers.ts";
+
+// Tests here start the standalone verifier many times, and a busy machine can take seconds to start one.
+setDefaultTimeout(60_000);
 
 const tmp = mkdtempSync(join(tmpdir(), "bundle-"));
 const good = join(tmp, "good");
@@ -17,7 +21,12 @@ let exported: ExportResult;
 const MARKER = "private note of a";
 
 beforeAll(() => {
-  a = finished(kyc); // Hub A: the KYC cause worked to completion by three honest nodes
+  // Hub A: the KYC cause worked to completion by three honest nodes. Here a copy of each source is kept, so that the bundle has everything to check.
+  const dir = join(tmp, "kept");
+  cpSync(join(ROOT, kyc.snapshots), dir, { recursive: true });
+  const snapshots = readManifest(dir).snapshots.map((record) => ({ ...record, copy_kept: "for this test" }));
+  writeFileSync(join(dir, "manifest.json"), JSON.stringify({ snapshots }));
+  a = finished({ config: kyc.config, snapshots: relative(ROOT, dir) } satisfies Plugin);
   exported = exportBundle(a.engine.store, a.engine.evidence, a.key, a.causeId, good);
 });
 afterAll(() => rmSync(tmp, { recursive: true }));
@@ -34,24 +43,28 @@ function tampered(name: string, change: (dir: string) => void): string {
 }
 /** Hub B: a different cause, a different key, its own database. */
 const hubB = (): World => world();
-const standalone = (dir: string, hub?: string) => {
-  const run = Bun.spawnSync([process.execPath, join(import.meta.dir, "../tools/verify-bundle.mjs"), dir, ...(hub ? ["--hub", hub] : [])]);
+const standalone = (dir: string, hub?: string, texts?: string) => {
+  const run = Bun.spawnSync([process.execPath, join(import.meta.dir, "../tools/verify-bundle.mjs"), dir, ...(hub ? ["--hub", hub] : []), ...(texts ? ["--texts", texts] : [])]);
   return { code: run.exitCode, out: run.stdout.toString() };
 };
 
 test("Hub A's cause is complete: every Rule Map row has a verified claim", () => {
   expect(a.engine.evidence.claims(a.causeId).map((claim) => claim.status)).toEqual(Array(5).fill("verified"));
   expect(a.engine.allocator.progress(a.causeId)).toEqual([
-    { deliverable: "evidence-base", kind: "evidence", done: 5, total: 7 },
+    { deliverable: "evidence-base", kind: "evidence", done: 5, total: 13 },
     { deliverable: "rights-report", kind: "report", done: 2, total: 5 },
   ]);
 });
 
 test("the bundle is JSONL + Markdown + a signed manifest listing every file by SHA-256", () => {
-  expect(readdirSync(good).sort()).toEqual(["README.md", "VIEW.md", "claims.jsonl", "links.jsonl", "manifest.json", "receipts.jsonl", "snapshots", "sources.jsonl"]);
-  expect(exported.counts).toEqual({ claims: 5, sources: 2, links: 1, receipts: 10 });
+  expect(readdirSync(good).sort()).toEqual(["README.md", "VIEW.md", "claims.jsonl", "links.jsonl", "manifest.json", "people.jsonl", "receipts.jsonl", "reviews.jsonl", "snapshots", "sources.jsonl"]);
+  expect(exported.counts).toEqual({ claims: 5, sources: 2, links: 1, receipts: 10, reviews: 10 });
+  expect(exported.withheld).toEqual([]);
+  // Term claims are shown as what they are: quotes that code found, not readings.
+  expect(jsonl(good, "claims.jsonl").map((claim) => claim.level)).toEqual(Array(5).fill("quote checked"));
+  expect(read(good, "VIEW.md")).toContain("Level: **quote checked**");
   const manifest = JSON.parse(read(good, "manifest.json"));
-  expect(manifest).toMatchObject({ type: MANIFEST, v: 1, signer: a.key.id, body: { format: "commons-bundle-v1", hub: a.key.id } });
+  expect(manifest).toMatchObject({ type: MANIFEST, v: 1, signer: a.key.id, body: { format: "commons-bundle-v3", hub: a.key.id } });
   expect(manifest.body.cause).toMatchObject({ key: "kyc-privacy-us-federal", charter_hash: a.loaded.cause.charterHash });
   expect(manifest.body.checkpoint).toEqual(a.engine.store.head());
   for (const file of manifest.body.files) expect(contentId(readFileSync(join(good, file.path)))).toBe(file.sha256);
@@ -79,6 +92,31 @@ test("claims in the bundle are portable: content-addressed, with no cause, node-
   const body = claims[0].body;
   b.engine.evidence.pinSnapshot(b.causeId, jsonl(good, "sources.jsonl").find((s) => s.body.text_sha256 === body.snapshot).body, readFileSync(join(good, `snapshots/${hexOf(body.snapshot)}.txt`)));
   expect(b.engine.evidence.insertImported(b.causeId, body, a.key.id, {}).uid).toBe(claims[0].id);
+});
+
+test("a source whose copy is not kept is linked to: no text in the bundle, and the verifier says which quotes it did not check until it is given the texts", () => {
+  const linked = finished(kyc);
+  const dir = join(tmp, "linked");
+  exportBundle(linked.engine.store, linked.engine.evidence, linked.key, linked.causeId, dir);
+  expect(readdirSync(dir)).not.toContain("snapshots");
+  expect(jsonl(dir, "sources.jsonl").map((s) => s.text_file)).toEqual([null, null]);
+  const without = standalone(dir, linked.key.id);
+  expect(without.code).toBe(0);
+  expect(without.out).toContain("VERIFIED IN PART");
+  expect(without.out).toContain("the quotes of 5 of 5 claims");
+  // Someone who read the sources has their texts, by hash.
+  const held = new Map<string, Uint8Array>(jsonl(dir, "sources.jsonl").map((s) => [s.body.text_sha256, linked.engine.evidence.snapshotText(s.body.text_sha256)!]));
+  const texts = join(tmp, "texts");
+  mkdirSync(texts);
+  for (const [id, text] of held) writeFileSync(join(texts, `${hexOf(id)}.txt`), text);
+  expect(standalone(dir, linked.key.id, texts).out).toContain("VERIFIED: ");
+  const [first] = held.keys();
+  writeFileSync(join(texts, `${hexOf(first!)}.txt`), "something else");
+  expect(standalone(dir, linked.key.id, texts).out).toMatch(/not the text its name says[^]*VERIFIED IN PART/);
+  // An import needs them too, and may get them after a first try.
+  const b = hubB();
+  expect(importBundle(b.engine.evidence, b.causeId, readBundleDir(dir), linked.key.id).skipped).toHaveLength(5);
+  expect(importBundle(b.engine.evidence, b.causeId, readBundleDir(dir), linked.key.id, "owner", held)).toMatchObject({ ok: true, skipped: [], links: 1 });
 });
 
 test("snapshot text travels only where rights allow; sources record URL, date, hashes and rights", () => {
@@ -204,14 +242,17 @@ test("a tampered bundle is refused whole: by the verifier, by the importing hub,
   }
 });
 
-test("a bundle re-signed by another key is self-consistent, and still refused by a hub that expects Hub A", () => {
+test("a bundle re-signed by another key does not even agree with itself, since its reviews name Hub A, and is refused by a hub that expects Hub A", () => {
   const dir = tampered("resigned", (d) => rewrite(d, "claims.jsonl", (t) => t.replace(/"status":"verified"/g, '"status":"verified"')));
   // The forger changes a claim properly (new id, new receipts would be needed), so keep it simple: same content, new signer.
   const forger = resign(dir);
-  expect(verifyBundle(readBundleDir(dir)).ok).toBe(true); // with no expected key, it only proves self-consistency
-  expect(verifyBundle(readBundleDir(dir), forger).ok).toBe(true);
+  for (const expected of [undefined, forger]) {
+    const { problems } = verifyBundle(readBundleDir(dir), expected);
+    expect(problems.length).toBeGreaterThan(0);
+    expect(problems.every((problem) => /not of this claim under this hub|0 valid accepting reviews/.test(problem))).toBe(true);
+  }
   const report = verifyBundle(readBundleDir(dir), a.key.id);
-  expect(report.problems).toEqual([`manifest: signed by ${forger}, expected ${a.key.id}`]);
+  expect(report.problems).toContain(`manifest: signed by ${forger}, expected ${a.key.id}`);
   const b = hubB();
   expect(importBundle(b.engine.evidence, b.causeId, readBundleDir(dir), a.key.id).ok).toBe(false);
   expect(b.engine.evidence.claims(b.causeId)).toEqual([]);
@@ -279,4 +320,96 @@ test("the manifest is signed over canonical JSON, so reformatting it does not br
   });
   expect(verifyBundle(readBundleDir(dir), a.key.id).ok).toBe(true);
   expect(standalone(dir, a.key.id).code).toBe(0);
+});
+
+// --- Reviews ---
+
+type Signed = Envelope<{ claim: string; answer: string }>;
+/** What a dishonest Hub A could publish: the change made, every hash fixed, and the manifest signed with its real key. */
+function rogue(name: string, change: (dir: string) => void, key: KeyPair = a.key): string {
+  return tampered(name, (d) => {
+    change(d);
+    const { body } = JSON.parse(read(d, "manifest.json"));
+    for (const file of body.files) file.sha256 = contentId(readFileSync(join(d, file.path)));
+    writeFileSync(join(d, "manifest.json"), JSON.stringify(seal(key, MANIFEST, 1, body)));
+  });
+}
+const setLines = (dir: string, file: string, rows: unknown[]) => writeFileSync(join(dir, file), rows.map((row) => `${JSON.stringify(row)}\n`).join(""));
+
+test("a bundle carries two signed reviews by different people for each claim that needs them", () => {
+  const reviews = jsonl(good, "reviews.jsonl") as Signed[];
+  expect(reviews).toHaveLength(10);
+  for (const { type, v, body, signer, sig } of reviews) {
+    expect(Object.keys(body).sort()).toEqual(["answer", "claim", "hub", "model", "model_version", "rubric"]);
+    expect(verifyText(signer, canonical({ type, v, body }), sig)).toBe(true);
+  }
+  const out = standalone(good, a.key.id).out;
+  expect(out).toContain("claims that need review: 5; with at least 2 accepting signed reviews from different person ids: 5");
+  expect(out).toContain("NOT SHOWN by this check: that two person ids are two humans");
+  expect(out).toContain("WARNING: the hub had open registration"); // these tests enrol nobody
+});
+
+test("ATTACK: a missing, repeated, forged or borrowed review is refused, even when the hub itself signs the bundle", () => {
+  const stranger = generateKeyPair();
+  const reviews = jsonl(good, "reviews.jsonl") as Signed[];
+  const [first] = reviews as [Signed];
+  const same = reviews.findIndex((review, i) => i > 0 && review.body.claim === first.body.claim);
+  const swap = (review: unknown) => reviews.map((old, i) => (i === same ? review : old));
+  const author = jsonl(good, "claims.jsonl").find((claim) => claim.id === first.body.claim).submitted_by as string;
+  const cases: [string, (dir: string) => void, string][] = [
+    ["a missing review", (d) => setLines(d, "reviews.jsonl", reviews.slice(1)), "1 valid accepting reviews from different people, needs 2"],
+    ["no reviews at all", (d) => setLines(d, "reviews.jsonl", []), "0 valid accepting reviews"],
+    ["one review twice", (d) => setLines(d, "reviews.jsonl", swap(first)), "two reviews by"],
+    ["a forged signature", (d) => setLines(d, "reviews.jsonl", swap({ ...reviews[same], sig: seal(stranger, REVIEW, 1, reviews[same]!.body).sig })), "a review's signature does not verify"],
+    ["a refusal turned into an acceptance", (d) => setLines(d, "reviews.jsonl", swap({ ...reviews[same], body: { ...reviews[same]!.body, model: "another" } })), "a review's signature does not verify"],
+    ["a reviewer nobody vouches for", (d) => setLines(d, "reviews.jsonl", swap(seal(stranger, REVIEW, 1, first.body))), "is not stated"],
+    ["a review of another claim", (d) => setLines(d, "reviews.jsonl", swap(reviews.find((review) => review.body.claim !== first.body.claim))), "1 valid accepting reviews"],
+    ["two keys of one person", (d) => setLines(d, "people.jsonl", jsonl(d, "people.jsonl").map((row) => ({ ...row, person: row.key === author ? "p-1" : "p-2" }))), "two reviews by p-2"],
+    ["the author's own review", (d) => setLines(d, "people.jsonl", jsonl(d, "people.jsonl").map((row) => (row.key === author || row.key === first.signer ? { ...row, person: "p-1" } : row))), "p-1 reviewed their own claim"],
+    ["a policy of one reviewer", (d) => rewrite(d, "manifest.json", (t) => t.replace('"reviewers": 2', '"reviewers": 1')), "at least 2 reviewers|fewer than 2 reviewers"],
+  ];
+  for (const [name, change, why] of cases) {
+    const dir = rogue(name.replace(/\W+/g, "-"), change);
+    const tool = standalone(dir, a.key.id);
+    expect(`${name}: exit ${tool.code} ${tool.out}`).toMatch(new RegExp(`^${name}: exit 1 [\\s\\S]*(${why})`));
+    expect(`${name}: ${verifyBundle(readBundleDir(dir), a.key.id).problems.join(" | ")}`).toMatch(new RegExp(why));
+    const b = hubB();
+    expect(importBundle(b.engine.evidence, b.causeId, readBundleDir(dir), a.key.id).ok).toBe(false);
+  }
+  expect(standalone(rogue("nothing-changed", () => {}), a.key.id).code).toBe(0); // it is the changes that are refused
+});
+
+test("a bundle in the old format, which had no reviews, is refused by name", () => {
+  const dir = rogue("old-format", (d) => rewrite(d, "manifest.json", (t) => t.replace("commons-bundle-v3", "commons-bundle-v2")));
+  expect(standalone(dir)).toMatchObject({ code: 1, out: expect.stringContaining("format is commons-bundle-v2; this tool reads only commons-bundle-v3") });
+  expect(verifyBundle(readBundleDir(dir)).problems).toEqual(["manifest: the format is commons-bundle-v2; only commons-bundle-v3 is read"]);
+});
+
+test("with an allow-list a bundle shows person ids; a reviewer's reason, lease and seeded answers stay out of it", () => {
+  const w = team({ "p-1": ["a"], "p-2": ["b", "b2"], "p-3": ["c"] });
+  const { a: worker, b, c } = w.nodes;
+  drain([worker], ["note_fact"]);
+  for (const node of [b, c]) {
+    for (let leased = node.lease(["review"]); leased; leased = node.lease(["review"])) {
+      const answer = leased.review!.claim.terms![0] === "submarine" ? "not_supported" : "supported";
+      node.result(leased.lease.uid, { answer, reason: "PRIVATE-REASON", notes: "PRIVATE-NOTE" });
+    }
+  }
+  const dir = join(tmp, "listed");
+  expect(exportBundle(w.engine.store, w.engine.evidence, w.key, w.causeId, dir)).toMatchObject({ counts: { claims: 2, reviews: 2 }, withheld: [] });
+  expect(jsonl(dir, "people.jsonl").map((row) => row.person).sort()).toEqual(["p-1", "p-2", "p-3"]);
+  const everything = ["reviews.jsonl", "people.jsonl", "claims.jsonl", "VIEW.md", "manifest.json"].map((file) => read(dir, file)).join("\n");
+  expect(everything).not.toMatch(/PRIVATE|submarine|not_supported|"lease"|canary|seeded/);
+  const run = standalone(dir, w.key.id);
+  expect(run.code).toBe(0);
+  expect(run.out).not.toContain("WARNING");
+});
+
+test("a claim that a human settled without enough reviews is withheld, and the export says so", () => {
+  const w = team({ "p-1": ["a"], "p-2": ["b"], "p-3": ["c"] });
+  w.nodes.a.step(["note_fact"]);
+  const claim = w.engine.evidence.claims(w.causeId)[0]!.uid;
+  w.engine.checks.recordAudit({ causeId: w.causeId, claimUid: claim, accept: true, by: "named-auditor" });
+  const out = exportBundle(w.engine.store, w.engine.evidence, w.key, w.causeId, join(tmp, "audited"));
+  expect(out).toMatchObject({ counts: { claims: 0 }, withheld: [{ claim, reason: "0 valid accepting reviews from different people, needs 2" }] });
 });

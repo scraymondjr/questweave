@@ -1,18 +1,29 @@
-// A scripted worker as one process:
+// A worker as one process. Scripted, calling no model:
 //   bun src/node/worker-main.ts --url <hub url> --hub <hub key> --key <key file> --name <label>
-//     [--mode honest|lazy-early|lazy-review] [--types a,b] [--idle 10] [--poll 150]
-// It makes outbound HTTP requests only, signs each with its own key, and calls
-// no model. It prints one JSON line per thing it did. The lazy modes script a
-// careless or hostile node, to show what the hub does about one.
+//     [--mode honest|lazy-early|lazy-review] [--types a,b] [--idle 10] [--poll 150] [--sources <folder>]
+// With the contributor's own model, through a local command given after "--":
+//   bun src/node/worker-main.ts --url ... --hub ... --key ... --name <label>
+//     [--max-calls 20] [--call-timeout 120000] [--max-usd <dollars>] [--types a,b] [--idle 60] [--poll 5000] [--sources <folder>]
+//     -- <command> [arguments]
+// With --key <key file> alone it prints this node's key id, to give to the hub's operator, and stops.
+// It makes outbound HTTP requests only: signed ones to the hub, and plain ones to
+// the publishers of the sources it is asked about. With --sources it keeps the
+// texts it read in that folder, so that it asks each publisher once. It
+// prints one JSON line per thing it did. The lazy modes script a careless or
+// hostile node, to show what the hub does about one.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { generateKeyPair, type KeyPair, seal } from "../protocol/index.ts";
+import { generateKeyPair, type KeyPair, PROPOSE_TASK, READING_REVIEW_TASK, READING_TASK, type Rulebook, rulebook, SCREEN_TASK, seal } from "../protocol/index.ts";
 import { HubClient } from "./client.ts";
+import { runModelWorker } from "./model-worker.ts";
 import { honestReview, type Packet, type TaskSpec, workClaim } from "./work.ts";
 
+const cut = process.argv.indexOf("--");
+const own = process.argv.slice(2, cut < 0 ? undefined : cut);
+const command = cut < 0 ? null : process.argv.slice(cut + 1);
 const args: Record<string, string> = {};
-for (let i = 2; i < process.argv.length; i += 2) args[process.argv[i]!.replace(/^--/, "")] = process.argv[i + 1]!;
+for (let i = 0; i < own.length; i += 2) args[own[i]!.replace(/^--/, "")] = own[i + 1]!;
 const name = args.name ?? "worker";
-const mode = args.mode ?? "honest";
+const mode = command ? "model" : (args.mode ?? "honest");
 const say = (did: string, detail: Record<string, unknown>) => console.log(JSON.stringify({ node: name, did, ...detail }));
 
 function loadKey(path: string): KeyPair {
@@ -22,7 +33,35 @@ function loadKey(path: string): KeyPair {
   return pair;
 }
 
-const client = new HubClient(args.url!, args.hub!, loadKey(args.key!));
+/** A limit that is misspelt or not a positive number must stop the worker, not be ignored. */
+function limits() {
+  const known = ["url", "hub", "key", "name", "types", "max-calls", "call-timeout", "max-usd", "idle", "poll", "sources"];
+  const refuse = (why: string): never => {
+    console.error(why);
+    process.exit(2);
+  };
+  for (const flag of Object.keys(args)) if (!known.includes(flag)) refuse(`--${flag} is not a flag of a worker with a command; known: ${known.join(", ")}`);
+  if (command!.length === 0) refuse("no command after --");
+  const read = (flag: string): number | undefined => {
+    if (!(flag in args)) return undefined;
+    const value = Number(args[flag] || NaN);
+    return Number.isFinite(value) && value > 0 ? value : refuse(`--${flag} needs a positive number`);
+  };
+  return {
+    maxCalls: read("max-calls") ?? 20,
+    callTimeoutMs: read("call-timeout") ?? 120_000,
+    maxUsd: read("max-usd"),
+    idle: read("idle") ?? 60,
+    pollMs: read("poll") ?? 5_000,
+  };
+}
+const modelLimits = command ? limits() : null;
+if (args.key && Object.keys(args).length === 1) {
+  say("key", { key: loadKey(args.key).id });
+  process.exit(0);
+}
+
+const client = new HubClient(args.url!, args.hub!, loadKey(args.key!), undefined, args.sources);
 const MODEL = ["scripted", "1"] as const;
 const texts = new Map<string, Uint8Array>();
 async function snapshot(id: string): Promise<Uint8Array> {
@@ -37,15 +76,32 @@ interface Leased {
 }
 const leased = (body: Record<string, unknown>) => (body.lease ? (body as unknown as Leased) : null);
 
-const registered = await client.register({ model: MODEL[0], model_version: MODEL[1], access_kind: "local_weights", mode });
-say("register", { status: registered.status, key: client.key.id, registered: registered.body.registered ?? false, error: registered.body.error });
+const declared = command
+  ? { model: "reported on each result", model_version: "reported on each result", mode }
+  : { model: MODEL[0], model_version: MODEL[1], access_kind: "local_weights", mode };
+// The rules come from this node's own copy. A hub that runs by others is one its owner has to look at first.
+const follows = rulebook(new Uint8Array(readFileSync(`${import.meta.dir}/../../PROTOCOL.md`)));
+const theirs = (await client.info()).protocol as Rulebook | undefined;
+if (theirs?.sha256 !== follows.sha256) {
+  say("other-rules", { mine: follows, hub: theirs ?? null });
+  process.exit(2);
+}
+const registered = await client.register(declared, follows);
+say("register", { status: registered.status, key: client.key.id, protocol: follows.version, registered: registered.body.registered ?? false, error: registered.body.error });
 if (registered.status !== 200) process.exit(2);
 
-if (mode === "honest") {
+if (command) {
+  const stopping = new AbortController();
+  for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => stopping.abort());
+  const summary = await runModelWorker(client, { command, ...modelLimits!, types: args.types?.split(","), say, signal: stopping.signal });
+  say("stop", { ...summary });
+  process.exit(summary.fault ? 4 : 0);
+} else if (mode === "honest") {
   const types = args.types?.split(",");
   let idle = 0;
   while (idle < Number(args.idle ?? 10)) {
-    const got = leased((await client.leaseNext({ types })).body);
+    // Saying what a passage means, checking it, and asking what comes next take reading. A script cannot, so it does not ask for them.
+    const got = leased((await client.leaseNext({ types, exclude: [READING_TASK, READING_REVIEW_TASK, PROPOSE_TASK, SCREEN_TASK] })).body);
     if (!got) {
       idle++;
       await Bun.sleep(Number(args.poll ?? 150));
@@ -56,7 +112,7 @@ if (mode === "honest") {
     const text = await snapshot(id);
     if (got.review) {
       const review = honestReview(got.review, text);
-      const reply = await client.result(got.lease.uid, review, ...MODEL);
+      const reply = await client.review(got.lease.uid, got.review, review, ...MODEL);
       say("review", { lease: got.lease.uid, answer: review.answer, accepted: reply.body.accepted });
       continue;
     }
@@ -118,7 +174,7 @@ if (mode === "honest") {
     say("no-review-lease", {});
     process.exit(3);
   }
-  const reply = await client.result(got.lease.uid, { answer: "supported", reason: "looks fine" }, ...MODEL);
+  const reply = await client.review(got.lease.uid, got.review!, { answer: "supported", reason: "looks fine" }, ...MODEL);
   say("lazy-review", { lease: got.lease.uid, answer: "supported", accepted: reply.body.accepted });
   const again = await client.leaseNext({ types: ["review"] });
   say("next-review-lease", { lease: again.body.lease ?? null });

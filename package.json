@@ -2,6 +2,7 @@
   "name": "questweave",
   "description": "QuestWeave: an open, decentralized engine for community research Quests",
   "private": true,
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/scraymondjr/questweave.git"
@@ -12,10 +13,14 @@
     "check:deps": "bun scripts/check-deps.ts",
     "accept:m1": "bun scripts/accept-m1.ts",
     "accept:decentralized": "bun scripts/accept-decentralized.ts",
+    "accept:quests": "bun scripts/accept-quests.ts",
+    "accept:model-stub": "bun scripts/accept-model-stub.ts",
     "matrix:m1": "bun scripts/matrix-m1.ts",
     "mutants:m1": "bun scripts/mutants-m1.ts",
     "fetch:snapshots": "bun scripts/fetch-snapshots.ts",
+    "fetch:originals": "bun scripts/fetch-originals.ts",
     "verify:snapshots": "bun scripts/verify-snapshots.ts",
+    "check:planted": "bun scripts/check-planted.ts",
     "verify:bundle": "bun tools/verify-bundle.mjs",
     "hub": "bun src/app/hub-main.ts",
     "worker": "bun src/node/worker-main.ts",
@@ -24,5 +29,8 @@
   "devDependencies": {
     "@types/bun": "^1.5.0",
     "typescript": "^7.1.2"
+  },
+  "dependencies": {
+    "unpdf": "3.1.0"
   }
 }

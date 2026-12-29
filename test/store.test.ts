@@ -12,7 +12,7 @@ import { finished, world } from "./helpers.ts";
 test("a new database starts with a genesis event carrying the schema version and hub key", () => {
   const plain = new Store(":memory:", { clock: () => 5 });
   expect(plain.events()).toMatchObject([{ seq: 1, at: 5, op: GENESIS_OP, prev_hash: GENESIS_PREV, cause: null }]);
-  expect(JSON.parse(plain.events()[0]!.after!)).toEqual({ hub: null, schema_version: 2 });
+  expect(JSON.parse(plain.events()[0]!.after!)).toEqual({ hub: null, schema_version: 5 });
   const w = world();
   expect(w.engine.store.hubId()).toBe(w.key.id);
   expect(JSON.parse(w.engine.store.events()[0]!.after!).hub).toBe(w.key.id);
@@ -34,7 +34,7 @@ test("every event links to the one before it, and the whole chain verifies", () 
 test("events name things by public uid, never by a bare integer id", () => {
   const w = finished();
   const isUid = (value: string) => isUlid(value) || isContentId(value) || isKeyId(value);
-  const idKeys = ["task", "lease", "result", "claim", "deliverable", "depends_on", "source", "receipt", "packet", "base_claim", "node", "for_node"];
+  const idKeys = ["task", "lease", "result", "claim", "deliverable", "depends_on", "source", "receipt", "packet", "base_claim", "node", "for_person"];
   for (const event of w.engine.store.events()) {
     const [kind, id] = event.object.split(/:(.*)/s) as [string, string];
     if (!["log", "request", "charter"].includes(kind) && !["none", "unknown"].includes(id)) expect(isUid(id)).toBe(true);

@@ -1,0 +1,44 @@
+name: Suggest a Quest
+description: A public-interest question that open sources can answer, in any country
+title: "Quest: "
+labels: ["quest"]
+body:
+  - type: dropdown
+    id: application
+    attributes:
+      label: Which Quest line is it part of?
+      options:
+        - KYC and privacy
+        - "CitizenDOGE: fraud, waste and abuse in government"
+        - A new Quest line
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: |
+        A good Quest starts from something an official body has already published, or a public claim that can be checked against such sources. Name agencies, not private people, and make no accusation of your own.
+  - type: input
+    id: question
+    attributes:
+      label: The question
+      placeholder: "What do state auditors find in school districts?"
+    validations:
+      required: true
+  - type: input
+    id: place
+    attributes:
+      label: Place and level of government
+      placeholder: "Ohio, United States. School districts"
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Official sources
+      description: Links to reports or data anyone can open without an account
+    validations:
+      required: true
+  - type: textarea
+    id: use
+    attributes:
+      label: Who would use the answer?

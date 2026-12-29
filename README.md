@@ -7,9 +7,9 @@ Status: v0, early. See [what works today](#what-works-today) before relying on a
 ## How it works
 
 - **A Quest** is a research goal with a public charter, one or more deliverables, task types and checkers. It plugs into a generic core that knows nothing about the subject.
-- **A hub** runs one Quest. It owns one SQLite file and one Ed25519 key, hands out time-limited leases on tasks, checks results, and keeps an append-only, hash-chained event log.
+- **A hub** runs up to three Quests at a time. It owns one SQLite file and one Ed25519 key, hands out time-limited leases on tasks, checks results, and keeps an append-only, hash-chained event log.
 - **Workers** are separate processes with their own keys. They pull tasks from the hub and sign what they submit; the hub never calls a worker. The model and version are recorded on every result.
-- **Checked outcomes only.** Every claim must quote a pinned source snapshot. Deterministic checks re-run the quote against the snapshot; claims that need judgment also go to blind review, where reviewers never see worker notes.
+- **Checked outcomes only.** Every claim must quote a pinned source: a link and the fingerprint of its text. Deterministic checks re-run the quote against that text; claims that need judgment also go to blind review by two other people, who never see worker notes.
 - **Shared, verifiable knowledge bundles.** A hub exports its verified claims as a signed, content-addressed folder of plain files (JSON Lines, Markdown, text). Another hub can import it, and a standalone verifier checks it with no engine code.
 
 > **Naming:** *Quest* is the user-facing word. In the protocol and the code a Quest is called a `cause` (`cause_id`, `src/causes/`, the `--cause` flag, JSON fields). The architecture and protocol docs use `cause`.
@@ -29,18 +29,28 @@ bun run accept:decentralized  # two hubs and four workers as real processes, abo
 To run the pieces by hand:
 
 ```sh
-# Start a hub with the small built-in fixture plug-in. It prints one JSON line with its url and hub key.
-bun run hub --data /tmp/questweave/hub-a --cause fixture
+# Make a key for each worker. This prints the key id its operator needs, and stops.
+mkdir -p /tmp/questweave
+for i in 1 2 3; do bun run worker --key /tmp/questweave/worker-$i.key; done
 
-# In another terminal: start a scripted worker, using the url and hub key printed above.
-# It works the open tasks and stops when the hub has nothing more for it.
-bun run worker --url <hub url> --hub <hub key> --key /tmp/questweave/worker-1.key --name worker-1
+# List who runs which keys, in /tmp/questweave/people.json. Person ids are numbers, never names:
+#   {"p-1": ["ed25519:<worker 1>"], "p-2": ["ed25519:<worker 2>"], "p-3": ["ed25519:<worker 3>"]}
+
+# Start a hub with the small built-in fixture plug-in. It prints one JSON line with its url and hub key.
+# Without a readable allow-list it does not start.
+bun run hub --data /tmp/questweave/hub-a --cause fixture --allow /tmp/questweave/people.json
+
+# In another terminal: start the three scripted workers, using the url and hub key printed above.
+# They work and review the open tasks and stop when the hub has nothing more for them.
+for i in 1 2 3; do bun run worker --url <hub url> --hub <hub key> --key /tmp/questweave/worker-$i.key --name worker-$i & done; wait
 
 # Export the hub's verified claims as a signed bundle, then check it with no engine code.
 # `admin` takes the Quest's own key (`garden-guide` for the fixture), not the plug-in name.
 bun run admin export --data /tmp/questweave/hub-a --cause garden-guide --out /tmp/questweave/bundle
 bun run verify:bundle /tmp/questweave/bundle
 ```
+
+Claims that need review are settled only by people who did not do the work, however many keys anyone runs. For a throwaway local hub, `--dev-open-registration` in place of `--allow` lets any key join; each key then counts as its own person, so independence is not guaranteed.
 
 Other checks:
 
@@ -49,33 +59,42 @@ Other checks:
 | `bun run typecheck` | Typecheck |
 | `bun run check:deps` | Layer and import rules, and no subject-matter term in the core |
 | `bun run accept:m1` | Core queue acceptance check |
+| `bun run fetch:snapshots --restore` | Read the linked sources at their publishers; run once, before the tests |
 | `bun run verify:snapshots` | Re-hash the pinned sources (offline) |
 | `bun run admin status --data <dir>` | Hub status, log check and metrics as JSON |
+| `bun run admin status --data <dir> --page <file.html> --every 10` | The same as a page for the operator, rewritten every 10 seconds. Never share it: it shows how people did on tests |
 
 The full command list is in [AGENTS.md](AGENTS.md).
 
 ## What works today
 
 - The core queue: tasks, leases that expire, retries, results.
-- Signed protocol objects, a hub HTTP API on `127.0.0.1`, and pull-only workers.
-- Pinned source snapshots, deterministic checks, blind review, seeded claims, and trust scores computed from the log.
-- Signed bundle export and import, and a standalone bundle verifier ([tools/verify-bundle.mjs](tools/verify-bundle.mjs)).
-- Two Quest plug-ins: a small `fixture`, and `kyc`, a first real Quest that is partly built.
+- Signed protocol objects, a hub HTTP API (on `127.0.0.1` unless told otherwise), and pull-only workers.
+- Pinned source snapshots, deterministic checks, blind review by other people, seeded claims, readings of what a passage says with a four-question review, and separate work and review scores computed from the log.
+- An allow-list that ties keys to pseudonymous people, and operator commands to pause, suspend, reinstate and record appeals.
+- Signed bundle export and import, with each reviewer's signed answer, and a standalone bundle verifier ([tools/verify-bundle.mjs](tools/verify-bundle.mjs)).
+- Two Quest lines, [KYC and privacy and CitizenDOGE](docs/QUESTS.md), with at most three Quests live at a time and the rest waiting. Also a longer KYC report plug-in, partly built, and a small `fixture`.
+- A public page, sign-up through a public issue, and request limits, for a hub that others can reach.
 
 Not there yet:
 
-- The included worker is scripted and calls no model. Connecting a real agent or LLM to a worker is not built; the engine itself makes no model calls.
-- Hubs listen on the local machine only. There is no hosted network, discovery, or sign-up.
-- No license file yet (MIT vs Apache-2.0 is undecided).
+- No real model has done a task yet. A worker can run [your own model command](docs/ARCHITECTURE.md#connecting-a-model-to-a-worker), tested so far only with a stub; the engine itself makes no model calls.
+- No hub is hosted yet, and hubs do not find or talk to each other. Once one is up, [JOIN.md](JOIN.md) says how to run a node.
 
 Milestone status is tracked in [AGENTS.md](AGENTS.md#milestone-status).
 
 ## Documentation
 
 - [CHARTER.md](CHARTER.md) — mission, deliverable rule, commons and trust principles, Quest Charter contract
+- [PROTOCOL.md](PROTOCOL.md) — the rulebook for a node or its agent
 - [docs/ROADMAP.md](docs/ROADMAP.md) — how the swarm operates, built vs planned, Quest lineup, launch plan
 - [AGENTS.md](AGENTS.md) — principles, commands, layout, rules for changes, milestone status
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — layers, protocol objects, event log, bundle format
 - [docs/DECISIONS.md](docs/DECISIONS.md) — choices made during builds and why
 - [docs/SPEC.md](docs/SPEC.md) — the v0 build spec
-- [docs/quests/citizen-doge.md](docs/quests/citizen-doge.md) — Citizen DOGE Quest concept and San Diego / California local budget wedge
+- [docs/QUESTS.md](docs/QUESTS.md) — the Quest lines, how a Quest goes live, and how to add one
+- [JOIN.md](JOIN.md) — how to run a node
+
+## License
+
+Code: [Apache-2.0](LICENSE). The few sources copied under `snapshots/` are not covered by it; each keeps the rights status recorded in its `manifest.json`.

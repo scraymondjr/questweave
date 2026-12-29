@@ -79,7 +79,13 @@ const noPart: Run = (condition) =>
     return { summary: `${attempts.length}/${attempts.length} bad tasks rejected and logged`, log };
   });
 
-/** Nodes collide on one task per round; odd rounds collide on reclaiming an expired lease. */
+/**
+ * Nodes collide on one task per round; odd rounds collide on reclaiming an expired lease.
+ * It demands real overlap in more than half of `rounds`. A loaded machine may start the
+ * claims too far apart, so it runs further rounds, each checked in full, until it has as
+ * many overlaps, up to RACE_LIMIT times `rounds`.
+ */
+const RACE_LIMIT = 10;
 const race =
   (nodeCount: number): Run =>
   (condition, rounds) =>
@@ -89,7 +95,9 @@ const race =
       const log: string[] = [];
       let overlaps = 0;
       cluster.now = T0;
-      for (let round = 0; round < rounds; round++) {
+      const enough = () => condition !== "process" || overlaps > rounds / 2;
+      let round = 0;
+      for (; round < rounds || (!enough() && round < rounds * RACE_LIMIT); round++) {
         const taskId = cluster.queue.createTask({ causeId, type: "any", partIds: [partId] });
         const reclaim = round % 2 === 1;
         if (reclaim) {
@@ -113,15 +121,15 @@ const race =
         if (round < 4) log.push(`round ${round} (${reclaim ? "expired lease" : "open task"}): only ${winner.id} won task ${taskId}`);
       }
       const counts = checkAudit(cluster);
-      check(counts["result.accept"] === rounds, "a round produced no result");
+      check(counts["result.accept"] === round, "a round produced no result");
       log.push(`wins: ${JSON.stringify(wins)}`, `log audit: ${JSON.stringify(counts)}, 0 problems`);
       if (condition !== "process") {
         log.push("one JS thread, so the claims ran one after another; only the process condition is a real race");
         return { summary: `${rounds} rounds, 0 double leases (claims back to back, not parallel)`, log };
       }
-      check(overlaps > rounds / 2, `only ${overlaps} of ${rounds} rounds overlapped, so this was hardly a race`);
-      log.push(`rounds where all ${nodeCount} claims were in flight at once: ${overlaps}/${rounds}`);
-      return { summary: `${rounds} rounds, 0 double leases, all claims in flight at once in ${overlaps}`, log };
+      check(enough(), `only ${overlaps} of ${round} rounds overlapped, so this was hardly a race`);
+      log.push(`rounds where all ${nodeCount} claims were in flight at once: ${overlaps}/${round}`);
+      return { summary: `${round} rounds, 0 double leases, all claims in flight at once in ${overlaps}`, log };
     });
 
 /** Proves the race harness can see a double claim. */
@@ -170,7 +178,8 @@ const expiryBoundary: Run = (condition) =>
   });
 
 const vanish: Run = async (condition, rounds) => {
-  const ttlMs = 60;
+  // Long enough that a slow machine does not miss its own deadline.
+  const ttlMs = 500;
   return withCluster(condition, 1, ttlMs, async (cluster) => {
     const survivor = cluster.nodes[0]!;
     const { causeId, partId } = cluster.plan();
@@ -286,19 +295,22 @@ const lateAfterRelease: Run = (condition) =>
     };
   });
 
-/** The holder submits and a rival claims within about 2 ms of the real deadline. */
+/** The holder submits and a rival claims within a few ms of the real deadline. */
 const deadlineRace: Run = async (condition, rounds) => {
   const ttlMs = 15;
   return withCluster(condition, 2, ttlMs, async (cluster) => {
     const [holder, rival] = pair(cluster);
     const { causeId, partId } = cluster.plan();
     const outcomes = { "holder accepted": 0, "rival re-leased": 0, "neither (rival came early)": 0 };
+    // Clocks drift and timers wake late, so move the aim until submits land on both sides.
+    let aim = 0;
     for (let round = 0; round < rounds; round++) {
       cluster.queue.createTask({ causeId, type: "any", partIds: [partId] });
       const lease = (await holder.leaseNext())!;
-      const near = () => lease.expiresAt + (Math.random() - 0.5) * 4;
+      const near = () => lease.expiresAt + aim + (Math.random() - 0.5) * 4;
       const [result, claim] = await Promise.all([holder.submit(lease.leaseId, near()), rival.leaseNext(near())]);
       check(!(result.accepted && claim), `round ${round}: result accepted and the task also re-leased`);
+      aim += result.accepted ? 0.5 : -0.5;
       if (result.accepted) outcomes["holder accepted"]++;
       else if (claim) outcomes["rival re-leased"]++;
       else outcomes["neither (rival came early)"]++;

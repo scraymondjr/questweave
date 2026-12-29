@@ -2,7 +2,7 @@
 // every row that can be named from outside also has a public uid. Composite
 // (id, cause_id) foreign keys make the database itself refuse cross-cause
 // links. Timestamps are integer milliseconds.
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 5;
 
 export const SCHEMA = `
 CREATE TABLE causes (
@@ -45,6 +45,14 @@ CREATE TABLE parts (
   FOREIGN KEY (deliverable_id, cause_id) REFERENCES deliverables (id, cause_id)
 ) STRICT;
 
+-- Which person runs a key. Written once per key and never changed: independence,
+-- scores and suspension are all decided by person.
+CREATE TABLE key_people (
+  node_id TEXT PRIMARY KEY,
+  person  TEXT NOT NULL
+) STRICT;
+CREATE INDEX key_people_person ON key_people (person);
+
 CREATE TABLE tasks (
   id            INTEGER PRIMARY KEY,
   uid           TEXT NOT NULL UNIQUE,
@@ -59,6 +67,8 @@ CREATE TABLE tasks (
   replica_group TEXT,
   attempts      INTEGER NOT NULL DEFAULT 0,
   max_attempts  INTEGER,
+  -- Set for a task meant for one person only; nobody else is offered it.
+  for_person    TEXT,
   UNIQUE (id, cause_id)
 ) STRICT;
 CREATE INDEX tasks_queue ON tasks (state, priority DESC, id);
@@ -80,12 +90,13 @@ CREATE TABLE leases (
   cause_id      INTEGER NOT NULL,
   task_id       INTEGER NOT NULL,
   node_id       TEXT NOT NULL,
+  person        TEXT NOT NULL,
   granted_at    INTEGER NOT NULL,
   expires_at    INTEGER NOT NULL,
   hard_deadline INTEGER,
   heartbeat_at  INTEGER NOT NULL,
   state         TEXT NOT NULL DEFAULT 'active'
-                CHECK (state IN ('active', 'expired', 'released', 'submitted')),
+                CHECK (state IN ('active', 'expired', 'released', 'submitted', 'revoked')),
   UNIQUE (id, cause_id),
   FOREIGN KEY (task_id, cause_id) REFERENCES tasks (id, cause_id)
 ) STRICT;
@@ -93,6 +104,7 @@ CREATE TABLE leases (
 CREATE UNIQUE INDEX leases_one_active ON leases (task_id) WHERE state = 'active';
 CREATE INDEX leases_expiry ON leases (expires_at) WHERE state = 'active';
 CREATE INDEX leases_node ON leases (node_id, task_id);
+CREATE INDEX leases_person ON leases (person, task_id);
 
 CREATE TABLE results (
   id            INTEGER PRIMARY KEY,
@@ -221,8 +233,13 @@ CREATE TABLE reviews (
   kind        TEXT NOT NULL,
   packet_hash TEXT NOT NULL,
   node_id     TEXT NOT NULL,
+  person      TEXT NOT NULL,
   answer      TEXT NOT NULL,
   reason      TEXT,
+  -- Why the answer no longer counts, or null while it does.
+  dropped     TEXT,
+  -- The reviewer's signed answer, as a bundle publishes it.
+  statement   TEXT,
   at          INTEGER NOT NULL
 ) STRICT;
 
@@ -232,16 +249,43 @@ CREATE TABLE canaries (
   cause_id   INTEGER NOT NULL REFERENCES causes (id),
   body       TEXT NOT NULL,
   expected   TEXT NOT NULL,
-  base_claim TEXT NOT NULL,
-  for_node   TEXT NOT NULL,
+  -- The claim it was made from, or the planted reading it is, by content id.
+  base_claim TEXT,
+  planted    TEXT,
+  for_person TEXT NOT NULL,
   created_at INTEGER NOT NULL
+) STRICT;
+
+-- L5 allocation: follow-up questions the swarm proposes to itself.
+CREATE TABLE proposals (
+  id       INTEGER PRIMARY KEY,
+  uid      TEXT NOT NULL UNIQUE,
+  cause_id INTEGER NOT NULL REFERENCES causes (id),
+  -- The verified claim it grew out of.
+  parent   TEXT NOT NULL,
+  person   TEXT NOT NULL,
+  body     TEXT NOT NULL,
+  state    TEXT NOT NULL CHECK (state IN ('screening', 'approved', 'refused', 'adopted')),
+  -- The part it became once adopted.
+  part_id  INTEGER,
+  at       INTEGER NOT NULL,
+  FOREIGN KEY (part_id, cause_id) REFERENCES parts (id, cause_id)
+) STRICT;
+
+CREATE TABLE screenings (
+  task_uid    TEXT PRIMARY KEY,
+  proposal_id INTEGER NOT NULL REFERENCES proposals (id),
+  person      TEXT,
+  outcome     TEXT
 ) STRICT;
 
 -- L7 api.
 CREATE TABLE nodes (
   node_id       TEXT PRIMARY KEY,
   registered_at INTEGER NOT NULL,
-  declared      TEXT NOT NULL
+  declared      TEXT NOT NULL,
+  -- The rulebook version and hash the node says it follows, or null.
+  follows       TEXT
 ) STRICT;
 
 CREATE TABLE nonces (

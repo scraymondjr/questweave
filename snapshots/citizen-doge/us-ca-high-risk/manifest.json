@@ -1,0 +1,18 @@
+{
+  "snapshots": [
+    {
+      "key": "ca-auditor-2025-601",
+      "title": "California State Auditor, Report 2025-601: State High-Risk Audit Program",
+      "url": "https://www.auditor.ca.gov/reports/2025-601/",
+      "retrieved_at": "2026-12-27T20:52:45.669Z",
+      "raw_sha256": "sha256:7b0dc88e52a99d54161b663f916cbe5519dcc2d8fb6912751c6611585002dd18",
+      "text_sha256": "sha256:5574f657c101de0a24996b86b2136b85b657f140bec6b87e43ecc199e76b1882",
+      "extraction": "html-text-v1",
+      "normalizer": "text-v1",
+      "rights_status": "quote_only",
+      "raw_file": "raw/ca-auditor-2025-601.html",
+      "text_file": "text/ca-auditor-2025-601.txt",
+      "note": "Rights: a report of a California state agency, published for the public. No licence is stated on the page, so it is quoted and linked to, not copied."
+    }
+  ]
+}

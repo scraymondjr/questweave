@@ -3,3 +3,11 @@ node_modules/
 *.sqlite-*
 *.db
 *.db-*
+# Planted readings are private to a hub's operator; see PROTOCOL.md
+planted-*.json
+# Sources are linked to, not copied: `bun run fetch:snapshots --restore` gets them onto this machine.
+# Only those with "copy_kept" in their manifest.json are committed.
+snapshots/**/raw/
+snapshots/**/text/
+!snapshots/citizen-doge/us-federal-payments/raw/
+!snapshots/citizen-doge/us-federal-payments/text/

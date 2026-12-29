@@ -1,0 +1,154 @@
+{
+  "fifo": {
+    "config": {
+      "score": "survived",
+      "k": 7,
+      "auditRate": 0.1,
+      "targetErr": 0.1,
+      "reserve": 0.2,
+      "plantRate": 0.2,
+      "gate": 1,
+      "settle": 1,
+      "tau": 1,
+      "R": 1,
+      "lambda": 0.7,
+      "promiseW": 1,
+      "trustW": 0,
+      "adjust": false
+    },
+    "objective": 0.748
+  },
+  "central": {
+    "config": {
+      "score": "bayes",
+      "k": 1,
+      "auditRate": 0.2,
+      "targetErr": 0.06,
+      "reserve": 0.05,
+      "plantRate": 0.1,
+      "gate": 3,
+      "settle": 1,
+      "tau": 1,
+      "R": 1,
+      "lambda": 0.7,
+      "promiseW": 1,
+      "trustW": 0,
+      "adjust": false
+    },
+    "objective": 0.817
+  },
+  "central-draw": {
+    "config": {
+      "score": "bayes",
+      "k": 1,
+      "auditRate": 0.2,
+      "targetErr": 0.06,
+      "reserve": 0.05,
+      "plantRate": 0.1,
+      "gate": 3,
+      "settle": 1,
+      "tau": 1,
+      "R": 1,
+      "lambda": 0.7,
+      "promiseW": 1,
+      "trustW": 0,
+      "adjust": false
+    },
+    "objective": 0.817
+  },
+  "self": {
+    "config": {
+      "score": "survived",
+      "k": 3,
+      "auditRate": 0.1,
+      "targetErr": 0.1,
+      "reserve": 0.1,
+      "plantRate": 0.1,
+      "gate": 2,
+      "settle": 1,
+      "tau": 1,
+      "R": 2,
+      "lambda": 0.7,
+      "promiseW": 1,
+      "trustW": 2,
+      "adjust": false
+    },
+    "objective": 0.783
+  },
+  "self-bayes": {
+    "config": {
+      "score": "bayes",
+      "k": 3,
+      "auditRate": 0,
+      "targetErr": 0.1,
+      "reserve": 0.2,
+      "plantRate": 0.1,
+      "gate": 2,
+      "settle": 1,
+      "tau": 4,
+      "R": 1,
+      "lambda": 1,
+      "promiseW": 1,
+      "trustW": 6,
+      "adjust": false
+    },
+    "objective": 0.789
+  },
+  "self-votes": {
+    "config": {
+      "score": "votes",
+      "k": 1,
+      "auditRate": 0,
+      "targetErr": 0.1,
+      "reserve": 0.05,
+      "plantRate": 0.1,
+      "gate": 3,
+      "settle": 2,
+      "tau": 4,
+      "R": 2,
+      "lambda": 1,
+      "promiseW": 1,
+      "trustW": 6,
+      "adjust": false
+    },
+    "objective": 0.739
+  },
+  "self-choice": {
+    "config": {
+      "score": "survived",
+      "k": 7,
+      "auditRate": 0.1,
+      "targetErr": 0.06,
+      "reserve": 0,
+      "plantRate": 0,
+      "gate": 2,
+      "settle": 2,
+      "tau": 1,
+      "R": 1,
+      "lambda": 1,
+      "promiseW": 1,
+      "trustW": 0,
+      "adjust": false
+    },
+    "objective": 0.579
+  },
+  "free": {
+    "config": {
+      "score": "survived",
+      "k": 5,
+      "auditRate": 0,
+      "targetErr": 0.06,
+      "reserve": 0.05,
+      "plantRate": 0.1,
+      "gate": 2,
+      "settle": 1,
+      "tau": 4,
+      "R": 1,
+      "lambda": 1,
+      "promiseW": 0.5,
+      "trustW": 6,
+      "adjust": false
+    },
+    "objective": 0.416
+  }
+}

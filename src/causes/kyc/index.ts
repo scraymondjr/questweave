@@ -15,6 +15,8 @@ export const snapshots = "snapshots/kyc";
 
 const RULE = "31 CFR 1020.220";
 const map = (row: string) => `rule-map/31-cfr-1020.220/${row}`;
+const reading = (row: string) => `reading/31-cfr-1020.220/${row}`;
+const READING_JOB = "Answer the question from the pinned text alone, and quote every passage the answer depends on. Say what the text states, not whether it is right, lawful or effective.";
 const QUOTE_JOB = "Copy the passage exactly as it stands in the pinned snapshot, give its byte offsets, and state only what the passage itself says.";
 
 export const config: CauseConfig = {
@@ -40,6 +42,12 @@ export const config: CauseConfig = {
         { key: map("who-must-comply"), name: `Rule map, ${RULE}: who must comply` },
         { key: map("data-collected"), name: `Rule map, ${RULE}: what data is collected` },
         { key: map("retention"), name: `Rule map, ${RULE}: how long it is kept` },
+        { key: reading("who"), name: `Reading, ${RULE}: who must have the program` },
+        { key: reading("collected"), name: `Reading, ${RULE}: what is collected` },
+        { key: reading("retention"), name: `Reading, ${RULE}: how long records are kept` },
+        { key: reading("authority"), name: `Reading, ${RULE}: which statute authorises it` },
+        { key: reading("in-general"), name: `Reading, ${RULE}: what the rule requires in general` },
+        { key: reading("lifecycle"), name: `Reading, ${RULE}: identifying information from account opening to the end of record keeping, combined from earlier readings` },
         { key: "starting-leads", name: "Starting leads: pinned snapshots of the unranked leads" },
         { key: "open-questions", name: "Open questions carried by the evidence base", isExploration: true },
       ],
@@ -70,6 +78,7 @@ export const config: CauseConfig = {
     "counterargument",
     "find_impact",
     "propose_verdict",
+    "reading",
   ],
   labels: {
     evidence_type: ["rule_text", "holding", "historical_fact", "empirical_finding", "expert_opinion", "normative_argument"],
@@ -94,6 +103,8 @@ export const config: CauseConfig = {
     accept: "supported",
   },
   review: { reviewers: 2, canaryEvery: 3, decoys: ["zebra crossing", "volcano"] },
+  // The swarm may add up to this many questions of its own, a third at most from any one person.
+  followUps: { deliverable: "evidence-base", max: 9, atOnce: 2 },
   templates: [
     {
       key: "rule-map-verbatim-text",
@@ -151,6 +162,75 @@ export const config: CauseConfig = {
       instruction: `Find where ${RULE} says how long records must be retained. ${QUOTE_JOB}`,
       params: { anchor: "five years" },
     },
+    // Readings: what the text says in answer to a neutral question. Whether that is lawful or good is never asked.
+    {
+      key: "reading-who",
+      type: "reading",
+      parts: [reading("who")],
+      source: "cfr-31-1020-220",
+      evidenceType: "rule_text",
+      class: "S",
+      branch: "readings",
+      instruction: READING_JOB,
+      params: { question: "Who must have a Customer Identification Program?" },
+    },
+    {
+      key: "reading-collected",
+      type: "reading",
+      parts: [reading("collected")],
+      source: "cfr-31-1020-220",
+      evidenceType: "rule_text",
+      class: "S",
+      branch: "readings",
+      instruction: READING_JOB,
+      params: { question: "What information must be obtained from a customer, and when?" },
+    },
+    {
+      key: "reading-retention",
+      type: "reading",
+      parts: [reading("retention")],
+      source: "cfr-31-1020-220",
+      evidenceType: "rule_text",
+      class: "S",
+      branch: "readings",
+      instruction: READING_JOB,
+      params: { question: "How long must each kind of record be kept, and from which day is that counted?" },
+    },
+    {
+      key: "reading-authority",
+      type: "reading",
+      parts: [reading("authority")],
+      source: "usc-31-5318",
+      evidenceType: "rule_text",
+      class: "S",
+      branch: "readings",
+      instruction: READING_JOB,
+      params: { question: "Which provision directs that regulations be prescribed on identifying customers who open an account, and whom does it direct to prescribe them?" },
+    },
+    {
+      key: "reading-in-general",
+      type: "reading",
+      parts: [reading("in-general")],
+      source: "cfr-31-1020-220",
+      evidenceType: "rule_text",
+      class: "S",
+      branch: "readings",
+      instruction: READING_JOB,
+      params: { question: "What does the section require in general of those it applies to?" },
+    },
+    // Combines earlier readings, so that a line of reasoning is more than one step long.
+    {
+      key: "reading-lifecycle",
+      type: "reading",
+      parts: [reading("lifecycle")],
+      source: "cfr-31-1020-220",
+      evidenceType: "rule_text",
+      class: "S",
+      branch: "readings",
+      instruction: "Answer the question from the earlier readings and the pinned text, and quote every passage the answer depends on. Say what the text states, not whether it is right, lawful or effective.",
+      params: { question: "From the opening of an account until records may be discarded, what must a bank obtain, verify and keep to identify a customer, and for how long?" },
+      restsOn: ["reading-who", "reading-collected", "reading-retention"],
+    },
   ],
   extra: {
     jurisdiction: "US federal",
@@ -160,10 +240,10 @@ export const config: CauseConfig = {
     leads: [
       { source: "usc-31-5318", name: "31 U.S.C. 5318(l)", url: "https://www.govinfo.gov/content/pkg/USCODE-2024-title31/html/USCODE-2024-title31-subtitleIV-chap53-subchapII-sec5318.htm" },
       { source: "cfr-31-1020-220", name: "31 CFR 1020.220", url: "https://www.ecfr.gov/current/title-31/section-1020.220" },
-      { source: "shultz-416-us-21", name: "California Bankers Ass'n v. Shultz, 416 U.S. 21 (1974)", url: "https://www.law.cornell.edu/supremecourt/text/416/21" },
-      { source: "miller-425-us-435", name: "United States v. Miller, 425 U.S. 435 (1976)", url: "https://www.law.cornell.edu/supremecourt/text/425/435" },
-      { source: "skinner-489-us-602", name: "Skinner v. Railway Labor Executives' Ass'n, 489 U.S. 602 (1989)", url: "https://chanrobles.com/usa/us_supremecourt/489/602/" },
-      { source: "carpenter-585-us-296", name: "Carpenter v. United States, 585 U.S. 296 (2018)", url: "https://supreme.justia.com/cases/federal/us/585/16-402/" },
+      { source: "shultz-416-us-21", name: "California Bankers Ass'n v. Shultz, 416 U.S. 21 (1974) (scan; machine-read text not safe to quote)", url: "https://www.govinfo.gov/content/pkg/USREPORTS-416/pdf/USREPORTS-416-21.pdf" },
+      { source: "miller-425-us-435", name: "United States v. Miller, 425 U.S. 435 (1976)", url: "https://tile.loc.gov/storage-services/service/ll/usrep/usrep425/usrep425435/usrep425435.pdf" },
+      { source: "skinner-489-us-602", name: "Skinner v. Railway Labor Executives' Ass'n, 489 U.S. 602 (1989)", url: "https://tile.loc.gov/storage-services/service/ll/usrep/usrep489/usrep489602/usrep489602.pdf" },
+      { source: "carpenter-585-us-296", name: "Carpenter v. United States, 585 U.S. 296 (2018) (slip opinion)", url: "https://www.supremecourt.gov/opinions/17pdf/16-402_h315.pdf" },
       { source: "nsbu-ca11-24-10736", name: "National Small Business United v. U.S. Dep't of the Treasury (11th Cir., Dec 16, 2025)", url: "https://law.justia.com/cases/federal/appellate-courts/ca11/24-10736/24-10736-2025-12-16.html" },
       { source: "rfpa-12-usc-ch35", name: "Right to Financial Privacy Act, 12 U.S.C. ch. 35", url: "https://www.govinfo.gov/content/pkg/USCODE-2023-title12/html/USCODE-2023-title12-chap35.htm" },
     ],

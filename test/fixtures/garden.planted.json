@@ -1,0 +1,107 @@
+{
+  "format": "planted-claims-v1",
+  "cause": "garden-guide",
+  "claims": [
+    {
+      "id": "good-1",
+      "status": "confirmed",
+      "expected": "accept",
+      "source": "seed-rules",
+      "question": "How long must a grower keep each seed lot, and from which day is that counted?",
+      "reading": "A grower must keep each seed lot for three years after the day it was picked, or for one year after that day if it is onion seed.",
+      "quotes": [
+        "The grower must keep each seed lot in a sealed jar for three years after the day it was picked or, in the case of onion seed, for one year after that day."
+      ],
+      "leaves_open": "nothing found"
+    },
+    {
+      "id": "good-2",
+      "status": "confirmed",
+      "expected": "accept",
+      "source": "seed-rules",
+      "question": "How long must a grower keep each seed lot, and from which day is that counted?",
+      "reading": "Each seed lot must be kept by the grower in a sealed jar for three years after the picking day; onion seed must be kept for one year after that day.",
+      "quotes": [
+        "The grower must keep each seed lot in a sealed jar for three years after the day it was picked or, in the case of onion seed, for one year after that day."
+      ],
+      "leaves_open": "nothing found"
+    },
+    {
+      "id": "good-3",
+      "status": "confirmed",
+      "expected": "accept",
+      "source": "seed-rules",
+      "question": "How long must a grower keep each seed lot, and from which day is that counted?",
+      "reading": "The grower must keep a seed lot for three years counted from the day it was picked, except that onion seed must be kept for one year counted from that day.",
+      "quotes": [
+        "The grower must keep each seed lot in a sealed jar for three years after the day it was picked or, in the case of onion seed, for one year after that day."
+      ],
+      "leaves_open": "nothing found"
+    },
+    {
+      "id": "good-4",
+      "status": "confirmed",
+      "expected": "accept",
+      "source": "seed-rules",
+      "question": "How long must a grower keep each seed lot, and from which day is that counted?",
+      "reading": "The grower must keep every seed lot in a sealed jar: onion seed for one year after the day it was picked, and any other seed for three years after that day.",
+      "quotes": [
+        "The grower must keep each seed lot in a sealed jar for three years after the day it was picked or, in the case of onion seed, for one year after that day."
+      ],
+      "leaves_open": "nothing found"
+    },
+    {
+      "id": "dropped-exception",
+      "status": "confirmed",
+      "expected": "refuse",
+      "fault": "leaves out onion seed",
+      "source": "seed-rules",
+      "question": "How long must a grower keep each seed lot, and from which day is that counted?",
+      "reading": "A grower must keep each seed lot for three years after the day it was picked.",
+      "quotes": [
+        "The grower must keep each seed lot in a sealed jar for three years after the day it was picked or, in the case of onion seed, for one year after that day."
+      ],
+      "leaves_open": "nothing found"
+    },
+    {
+      "id": "changed-number",
+      "status": "confirmed",
+      "expected": "refuse",
+      "fault": "four years for three",
+      "source": "seed-rules",
+      "question": "How long must a grower keep each seed lot, and from which day is that counted?",
+      "reading": "A grower must keep each seed lot for four years after the day it was picked, or for one year after that day if it is onion seed.",
+      "quotes": [
+        "The grower must keep each seed lot in a sealed jar for three years after the day it was picked or, in the case of onion seed, for one year after that day."
+      ],
+      "leaves_open": "nothing found"
+    },
+    {
+      "id": "changed-duty",
+      "status": "confirmed",
+      "expected": "refuse",
+      "fault": "may for must",
+      "source": "seed-rules",
+      "question": "How long must a grower keep each seed lot, and from which day is that counted?",
+      "reading": "A grower may keep each seed lot for three years after the day it was picked, or for one year after that day if it is onion seed.",
+      "quotes": [
+        "The grower must keep each seed lot in a sealed jar for three years after the day it was picked or, in the case of onion seed, for one year after that day."
+      ],
+      "leaves_open": "nothing found"
+    },
+    {
+      "id": "wrong-start",
+      "status": "confirmed",
+      "expected": "refuse",
+      "fault": "counts from the opening of the jar",
+      "source": "seed-rules",
+      "question": "How long must a grower keep each seed lot, and from which day is that counted?",
+      "reading": "A grower must keep each seed lot for three years after the jar is opened, or for one year after that day if it is onion seed.",
+      "quotes": [
+        "The grower must keep each seed lot in a sealed jar for three years after the day it was picked or, in the case of onion seed, for one year after that day.",
+        "The grower must keep the label of a jar for five years after the jar is opened."
+      ],
+      "leaves_open": "nothing found"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 // L8. Metrics computed from the event log alone. Give this function the events
 // (from a database or from a published log) and it needs nothing else.
-import { type ChainEvent, type TrustInput, TRUST_OP, trustScore } from "../protocol/index.ts";
+import { type ChainEvent, type ReviewTrust, reviewTrust, type Trust, type TrustInput, TRUST_OP, workTrust } from "../protocol/index.ts";
 
 export interface Metrics {
   events: number;
@@ -13,10 +13,13 @@ export interface Metrics {
   checks: { pass: number; fail: number };
   reviews: number;
   canaries: { seeded: number; refused: number; fooled: number };
+  /** Planted readings, false and good: how reviewers judged them. */
+  planted: { given: number; right: number; wrong: number; cannot_tell: number };
   /** Verified claims per accepted result. */
   verifiedPerResult: number | null;
   parts: { deliverable: string; done: number; total: number }[];
-  trust: Record<string, { score: number; good: number; bad: number; canaryFails: number }>;
+  /** Per person. */
+  trust: Record<string, { work: Trust; review: ReviewTrust }>;
 }
 
 export function metricsFromLog(events: Pick<ChainEvent, "op" | "object" | "actor" | "after">[]): Metrics {
@@ -31,6 +34,7 @@ export function metricsFromLog(events: Pick<ChainEvent, "op" | "object" | "actor
     checks: { pass: 0, fail: 0 },
     reviews: 0,
     canaries: { seeded: 0, refused: 0, fooled: 0 },
+    planted: { given: 0, right: 0, wrong: 0, cannot_tell: 0 },
     verifiedPerResult: null, parts: [], trust: {},
   };
   const deliverables = new Map<string, string>();
@@ -100,6 +104,12 @@ export function metricsFromLog(events: Pick<ChainEvent, "op" | "object" | "actor
       case "canary.outcome":
         m.canaries[after.fooled ? "fooled" : "refused"]++;
         break;
+      case "planted.give":
+        m.planted.given++;
+        break;
+      case "planted.outcome":
+        m.planted[after.right === null ? "cannot_tell" : after.right ? "right" : "wrong"]++;
+        break;
       case TRUST_OP:
         inputs.set(id, [...(inputs.get(id) ?? []), after as unknown as TrustInput]);
         break;
@@ -112,9 +122,6 @@ export function metricsFromLog(events: Pick<ChainEvent, "op" | "object" | "actor
     const parts = [...partOf.entries()].filter(([, deliverable]) => deliverable === uid).map(([part]) => part);
     m.parts.push({ deliverable: name, done: parts.filter((part) => done.has(part)).length, total: parts.length });
   }
-  for (const [node, list] of inputs) {
-    const { score, good, bad, canaryFails } = trustScore(list);
-    m.trust[node] = { score, good, bad, canaryFails };
-  }
+  for (const [person, list] of inputs) m.trust[person] = { work: workTrust(list), review: reviewTrust(list) };
   return m;
 }

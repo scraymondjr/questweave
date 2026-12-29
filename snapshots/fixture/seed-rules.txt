@@ -1,0 +1,9 @@
+Seed-saving rules of a small garden (fixture text written for this repository's tests).
+Section 1. Words used
+A seed lot is all the seed saved from one variety in one season.
+A grower is anyone who saves seed for the garden.
+Section 2. Keeping seed
+The grower must keep each seed lot in a sealed jar for three years after the day it was picked or, in the case of onion seed, for one year after that day. The grower must keep the label of a jar for five years after the jar is opened.
+The jar must stand in a dark, dry place.
+Section 3. Sharing seed
+A grower may give away part of a seed lot at any time and must then write the date on the label.

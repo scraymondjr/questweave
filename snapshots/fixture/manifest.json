@@ -10,9 +10,28 @@
       "extraction": "as-is",
       "normalizer": "text-v1",
       "rights_status": "fixture_original",
+      "copy_kept": "written for this repository",
       "raw_file": "tomato-notes.txt",
       "text_file": "tomato-notes.txt",
       "note": "Written for this repository as test data; not fetched from anywhere."
+    },
+    {
+      "key": "seed-rules",
+      "title": "Seed-saving rules (fixture)",
+      "url": "file:snapshots/fixture/seed-rules.txt",
+      "retrieved_at": "2026-12-25T00:00:00.000Z",
+      "raw_sha256": "sha256:eff7df9f594ca6208e2a83fe8c125edbf20e0fa7d85ad11f8f753d1fca718199",
+      "text_sha256": "sha256:eff7df9f594ca6208e2a83fe8c125edbf20e0fa7d85ad11f8f753d1fca718199",
+      "extraction": "as-is",
+      "normalizer": "text-v1",
+      "rights_status": "open_license",
+      "section_starts": [
+        "Section "
+      ],
+      "copy_kept": "written for this repository",
+      "raw_file": "seed-rules.txt",
+      "text_file": "seed-rules.txt",
+      "note": "Written for this repository as test data, under its Apache-2.0 license, so that a bundle may carry it."
     }
   ]
 }

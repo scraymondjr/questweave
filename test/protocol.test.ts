@@ -24,7 +24,10 @@ import {
   open,
   seal,
   signText,
+  reviewTrust,
+  type TrustInput,
   trustScore,
+  workTrust,
   ulid,
   verifyChain,
   verifyText,
@@ -250,4 +253,23 @@ test("trust is (1 + good) / (2 + good + bad), with a failed canary weighing 4", 
   expect(trustScore([{ kind: "canary", good: false }])).toMatchObject({ score: 1 / 6, canaryFails: 1, bad: 4 });
   const mixed = trustScore([{ kind: "canary", good: true }, { kind: "audit", good: true }, { kind: "canary", good: false }]);
   expect(mixed.score).toBeCloseTo(3 / 8);
+});
+
+const seen = (area: TrustInput["area"], kind: TrustInput["kind"], good: boolean): TrustInput => ({ area, kind, good, ref: "x" });
+
+test("review rights: work never counts, a failed canary always bars, and the way back is exact", () => {
+  const fail = seen("review", "canary", false);
+  const pass = seen("review", "canary", true);
+  const quote = seen("work", "check", true);
+  expect(reviewTrust([])).toMatchObject({ allowed: true, owed: 0 });
+  expect(reviewTrust([fail, ...Array<TrustInput>(50).fill(quote)])).toMatchObject({ score: 1 / 6, allowed: false, owed: 3 });
+  expect(workTrust([fail, quote]).score).toBeCloseTo(2 / 3); // nor does reviewing count as work
+  expect([1, 2, 3].map((n) => reviewTrust([fail, ...Array<TrustInput>(n).fill(pass)]).allowed)).toEqual([false, false, true]);
+  // A human's audit that finds a review right counts like a passed canary.
+  expect(reviewTrust([fail, pass, seen("review", "audit", true), pass]).allowed).toBe(true);
+  // A long good record does not excuse a failed canary; passes before it do not pay it off.
+  expect(reviewTrust([...Array<TrustInput>(20).fill(pass), fail])).toMatchObject({ allowed: false, owed: 3 });
+  // A second failure costs more: the score has to climb back as well.
+  expect(reviewTrust([fail, pass, pass, pass, fail])).toMatchObject({ allowed: false, owed: 3 });
+  expect(reviewTrust([fail, fail])).toMatchObject({ allowed: false, owed: 5 });
 });

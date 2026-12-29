@@ -1,0 +1,34 @@
+{
+  "snapshots": [
+    {
+      "key": "gao-improper-payments-2025",
+      "title": "GAO-26-108694, Payment Integrity: Agencies' Estimated Improper Payments Increased to $186 Billion in Fiscal Year 2025",
+      "url": "https://www.gao.gov/products/gao-26-108694",
+      "retrieved_at": "2026-12-27T20:52:44.331Z",
+      "raw_sha256": "sha256:40cb646438ad06b8b2eba0e0361b9ebe5b28eb6d77c7ff1aa6aaa62dbfb35efd",
+      "text_sha256": "sha256:c5280ddf442622814138ba5bcec71d0065d7e9b9f4e4881c06e32a7e5c4f21c4",
+      "extraction": "html-text-v1",
+      "normalizer": "text-v1",
+      "rights_status": "public_domain",
+      "copy_kept": "gao.gov refuses automated readers, and the report is in the public domain",
+      "raw_file": "raw/gao-improper-payments-2025.html",
+      "text_file": "text/gao-improper-payments-2025.txt",
+      "note": "Rights: GAO reports are works of the U.S. Government, 17 U.S.C. 105."
+    },
+    {
+      "key": "gao-fraud-estimate-2024",
+      "title": "GAO-24-105833, Fraud Risk Management: 2018-2022 Data Show Federal Government Loses an Estimated $233 Billion to $521 Billion Annually to Fraud",
+      "url": "https://www.gao.gov/products/gao-24-105833",
+      "retrieved_at": "2026-12-27T20:52:44.569Z",
+      "raw_sha256": "sha256:2c3a69ef2768d30791799a4cd91516afdd841a27319f449fde32dace1b54fd1d",
+      "text_sha256": "sha256:8d305eaf96468bd5367586f9b7a834394950047273238fa7fc5865ea30f465d9",
+      "extraction": "html-text-v1",
+      "normalizer": "text-v1",
+      "rights_status": "public_domain",
+      "copy_kept": "gao.gov refuses automated readers, and the report is in the public domain",
+      "raw_file": "raw/gao-fraud-estimate-2024.html",
+      "text_file": "text/gao-fraud-estimate-2024.txt",
+      "note": "Rights: GAO reports are works of the U.S. Government, 17 U.S.C. 105."
+    }
+  ]
+}

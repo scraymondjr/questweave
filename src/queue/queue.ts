@@ -2,7 +2,7 @@
 // One task has at most one active lease; replication is done with sibling
 // tasks in a replica group, never with several leases on one task.
 import { type Charter, QueueError, requireText } from "../charter/index.ts";
-import { canonical, contentId, objectId, RESULT } from "../protocol/index.ts";
+import { blindUid, canonical, contentId, objectId, RESULT } from "../protocol/index.ts";
 import { isText, type Sql, type Store } from "../store/index.ts";
 
 export const TASK_SPEC = "TaskSpec";
@@ -13,7 +13,7 @@ export interface QueuePolicy {
   maxAttempts: number | null;
   /** Heartbeats cannot extend a lease past granted_at + this. Null: no hard deadline. */
   maxLeaseMs: number | null;
-  /** A node is not given again a task it released or let expire. */
+  /** A person is not given again a task that one of their keys released or let expire. */
   noReLease: boolean;
   /** Most leases one node may hold at once. Null: no cap. */
   maxActiveLeases: number | null;
@@ -34,9 +34,11 @@ export type Refusal =
   | "lease_expired"
   | "lease_released"
   | "lease_submitted"
+  | "lease_revoked"
   | "missing_model"
   | "missing_payload"
-  | "missing_reason";
+  | "missing_reason"
+  | "bad_review_signature";
 
 export type TaskState = "open" | "leased" | "submitted" | "parked" | "verified" | "rejected" | "cancelled";
 
@@ -90,12 +92,18 @@ export interface Submission {
   /** The node's signature, when the result came through the API, and the exact text it covers. */
   sig?: string;
   signed?: string;
+  /** A reason to refuse that the caller found; the holder keeps the lease and may correct it. */
+  refuse?: Refusal;
 }
 
 export interface LeaseFilter {
   causeIds?: number[];
   types?: string[];
   excludeTypes?: string[];
+  /** Of these types, offer only tasks made for the asking person. */
+  reservedOnly?: string[];
+  /** Local ids of tasks this node is not offered. */
+  excludeTasks?: number[];
 }
 
 interface LeaseRow {
@@ -107,7 +115,7 @@ interface LeaseRow {
   granted_at: number;
   expires_at: number;
   hard_deadline: number | null;
-  state: "active" | "expired" | "released" | "submitted";
+  state: "active" | "expired" | "released" | "submitted" | "revoked";
 }
 
 interface TaskRow {
@@ -150,8 +158,10 @@ export class LeaseQueue {
     branch?: string;
     priority?: number;
     spec?: TaskSpecInput;
-    /** Sibling tasks share a group; a node works at most one task of a group. */
+    /** Sibling tasks share a group; a person works at most one task of a group, whichever key they use. */
     replicaGroup?: string;
+    /** The only person who may be offered the task. */
+    forPerson?: string;
     maxAttempts?: number | null;
   }): number {
     const { causeId, type, branch, priority, replicaGroup } = input;
@@ -169,10 +179,11 @@ export class LeaseQueue {
         this.store.log(now, cause, this.actor, "task.reject", "task:none", null, after);
         return refusal;
       }
-      const uid = this.store.uid(now);
+      // Its age would tell a node that a review was made for it on the spot, and so is seeded.
+      const uid = blindUid();
       const id = this.store.insert(
-        `INSERT INTO tasks (uid, cause_id, type, branch, priority, spec, spec_hash, replica_group, max_attempts)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO tasks (uid, cause_id, type, branch, priority, spec, spec_hash, replica_group, max_attempts, for_person)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         uid,
         causeId,
         type,
@@ -182,6 +193,7 @@ export class LeaseQueue {
         specHash,
         replicaGroup ?? null,
         maxAttempts,
+        input.forPerson ?? null,
       );
       const parts: string[] = [];
       for (const partId of partIds) {
@@ -235,12 +247,13 @@ export class LeaseQueue {
   // --- Node side: the small tool interface ---
 
   /**
-   * Atomically claims the next open task that matches the filter and that this
-   * node may take, or returns null if there is none.
+   * Atomically claims the next open task that matches the filter and that the
+   * person running this node may take, or returns null if there is none.
    */
   leaseNext(nodeId: string, filter: LeaseFilter = {}): WorkPacket | null {
     requireText({ nodeId });
     return this.nodeWrite((now) => {
+      const person = this.store.personOf(nodeId);
       const cap = this.policy.maxActiveLeases;
       if (cap !== null) {
         const held = this.store.db
@@ -260,16 +273,23 @@ export class LeaseQueue {
       if (filter.causeIds) among("t.cause_id", filter.causeIds);
       if (filter.types) among("t.type", filter.types);
       if (filter.excludeTypes?.length) among("t.type", filter.excludeTypes, "NOT ");
-      if (this.policy.noReLease) {
-        where.push(`NOT EXISTS (SELECT 1 FROM leases l WHERE l.task_id = t.id AND l.node_id = ?
-                                AND l.state IN ('released', 'expired'))`);
-        values.push(nodeId);
+      where.push("(t.for_person IS NULL OR t.for_person = ?)");
+      values.push(person);
+      if (filter.reservedOnly?.length) {
+        where.push(`(t.for_person IS NOT NULL OR t.type NOT IN (${filter.reservedOnly.map(() => "?").join(", ")}))`);
+        values.push(...filter.reservedOnly);
       }
-      // A node never gets a second task of a replica group it already leased from.
+      if (filter.excludeTasks?.length) among("t.id", filter.excludeTasks, "NOT ");
+      if (this.policy.noReLease) {
+        where.push(`NOT EXISTS (SELECT 1 FROM leases l WHERE l.task_id = t.id AND l.person = ?
+                                AND l.state IN ('released', 'expired'))`);
+        values.push(person);
+      }
+      // A person never gets a second task of a replica group that any of their keys leased from.
       where.push(`(t.replica_group IS NULL OR NOT EXISTS (
                      SELECT 1 FROM leases l JOIN tasks s ON s.id = l.task_id
-                     WHERE s.cause_id = t.cause_id AND s.replica_group = t.replica_group AND l.node_id = ?))`);
-      values.push(nodeId);
+                     WHERE s.cause_id = t.cause_id AND s.replica_group = t.replica_group AND l.person = ?))`);
+      values.push(person);
       const task = this.store.db
         .query<TaskRow, Sql[]>(
           `SELECT t.id, t.uid, t.cause_id AS causeId, t.type, t.branch, t.priority, t.spec, t.spec_hash AS specHash, t.attempts
@@ -281,12 +301,13 @@ export class LeaseQueue {
       const expiresAt = Math.min(now + this.ttlMs, hardDeadline ?? Infinity);
       const leaseUid = this.store.uid(now);
       const leaseId = this.store.insert(
-        `INSERT INTO leases (uid, cause_id, task_id, node_id, granted_at, expires_at, hard_deadline, heartbeat_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO leases (uid, cause_id, task_id, node_id, person, granted_at, expires_at, hard_deadline, heartbeat_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         leaseUid,
         task.causeId,
         task.id,
         nodeId,
+        person,
         now,
         expiresAt,
         hardDeadline,
@@ -357,7 +378,7 @@ export class LeaseQueue {
       // A value with no canonical JSON form counts as no payload.
     }
     const missing =
-      !isText(model) || !isText(modelVersion) ? "missing_model" : payload === "" ? "missing_payload" : null;
+      !isText(model) || !isText(modelVersion) ? "missing_model" : payload === "" ? "missing_payload" : (input.refuse ?? null);
     return this.nodeWrite((now) => {
       const { lease, refusal } = this.held(input, missing);
       if (refusal) {
@@ -435,11 +456,33 @@ export class LeaseQueue {
     return this.store.write((now) => this.expireStaleAt(now));
   }
 
+  /**
+   * Ends every live lease of a person's keys. The tasks go back to the queue
+   * without using up an attempt; a task only that person may take is cancelled.
+   */
+  revokeLeases(person: string, reason: string): number {
+    return this.nodeWrite((now) => {
+      const live = this.store.db
+        .query<LeaseRow & { task: string; own: number }, [string]>(
+          `SELECT l.*, t.uid AS task, t.for_person IS NOT NULL AS own FROM leases l JOIN tasks t ON t.id = l.task_id
+           WHERE l.person = ? AND l.state = 'active' ORDER BY l.id`,
+        )
+        .all(person);
+      for (const lease of live) {
+        this.store.db.query("UPDATE leases SET state = 'revoked' WHERE id = ?").run(lease.id);
+        this.setTaskState(lease.task_id, "open");
+        this.store.log(now, lease.cause_id, "engine", "lease.revoke", `lease:${lease.uid}`, { state: "active" }, { state: "revoked", task: lease.task, node: lease.node_id, reason });
+        if (lease.own) this.closeTask(lease.task_id, "cancelled", reason, "engine");
+      }
+      return live.length;
+    });
+  }
+
   /** The task a lease is for, by the lease's public uid. */
-  leaseTask(leaseUid: string): { taskId: number; taskUid: string; causeId: number; type: string; replicaGroup: string | null; partIds: number[] } | null {
+  leaseTask(leaseUid: string): { taskId: number; taskUid: string; causeId: number; type: string; replicaGroup: string | null; partIds: number[]; spec: TaskSpecInput | null } | null {
     const row = this.store.db
-      .query<{ taskId: number; taskUid: string; causeId: number; type: string; replicaGroup: string | null }, [string]>(
-        `SELECT t.id AS taskId, t.uid AS taskUid, t.cause_id AS causeId, t.type, t.replica_group AS replicaGroup
+      .query<{ taskId: number; taskUid: string; causeId: number; type: string; replicaGroup: string | null; spec: string | null }, [string]>(
+        `SELECT t.id AS taskId, t.uid AS taskUid, t.cause_id AS causeId, t.type, t.replica_group AS replicaGroup, t.spec
          FROM leases l JOIN tasks t ON t.id = l.task_id WHERE l.uid = ?`,
       )
       .get(leaseUid);
@@ -448,7 +491,7 @@ export class LeaseQueue {
       .query<{ part_id: number }, [number]>("SELECT part_id FROM task_parts WHERE task_id = ? ORDER BY part_id")
       .all(row.taskId)
       .map((part) => part.part_id);
-    return { ...row, partIds };
+    return { ...row, partIds, spec: row.spec === null ? null : (JSON.parse(row.spec) as TaskSpecInput) };
   }
 
   // --- Internals ---

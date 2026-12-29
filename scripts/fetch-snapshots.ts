@@ -1,23 +1,25 @@
-// Fetches and pins the KYC cause's source snapshots. Run once, by hand:
+// Fetches and pins a cause's source snapshots. Run once, by hand; name the
+// cause's snapshot folder first (default: kyc):
+//   bun run fetch:snapshots citizen-doge/us-federal-payments
 //   bun run fetch:snapshots            (keeps snapshots already pinned)
+//   bun run fetch:snapshots --restore  (every cause: gets the texts that the repository only links to, onto this machine)
 //   bun run fetch:snapshots --force    (re-fetches everything; hashes and dates change)
-//   bun run fetch:snapshots --reextract  (no network: re-runs html-text-v1 on the stored bytes)
-// This is the only command that uses the network. It asks only official or
+//   bun run fetch:snapshots --reextract  (no network: re-runs the extraction on the stored bytes)
+// The repository keeps links and fingerprints. Texts and raw bytes stay on this
+// machine (.gitignore), except those of a source with "copy_kept". It asks only official or
 // public sources that need no account, with a plain client name, and it never
 // works around a refusal: a source that says no is recorded and the next one is
 // tried. Nothing here writes or repairs text; it saves what was retrieved.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { HTML_TEXT, htmlToText, type SnapshotRecord, tidyLines } from "../src/evidence/index.ts";
-import { contentId, NORMALIZER } from "../src/protocol/index.ts";
-
-const DIR = join(import.meta.dir, "../snapshots/kyc");
-const PDF_TEXT = "pdftotext-layout-v1";
-const CLIENT = "snapshot-fetch/1.0";
+import { dirname, join } from "node:path";
+import { PLUGINS } from "../src/app/plugins.ts";
+import { readManifest, type SnapshotRecord } from "../src/evidence/index.ts";
+import { CLIENT, extractText, readOriginal } from "../src/origin/index.ts";
+import { AS_IS, contentId, HTML_TEXT, NORMALIZER, PDF_TEXT } from "../src/protocol/index.ts";
 
 interface Attempt {
   url: string;
-  kind: "html" | "pdf";
+  kind: "html" | "pdf" | "csv";
   rights_status: string;
   note?: string;
 }
@@ -27,22 +29,37 @@ interface Target {
   /** Plain identifiers (citation, docket number, party name as the source prints it) that must appear in the text, to catch an error page saved as the source. */
   expect: string[];
   attempts: Attempt[];
+  /** Written to the manifest as they are; see docs/DECISIONS.md, "Readings". */
+  section_starts?: string[];
+  not_safe_to_quote?: true;
+  /** Why the repository and the hub hand out a copy. Leave it out unless the source cannot be read at its link and its rights are open. */
+  copy_kept?: string;
 }
 
 const GOV = "public_domain";
-const LII_NOTE =
-  "Page hosted by Cornell LII. The opinion text is a U.S. government work; the page also carries LII's own navigation and notes, so the snapshot is treated as quote-only.";
-const lii = (path: string): Attempt => ({ url: `https://www.law.cornell.edu/supremecourt/text/${path}`, kind: "html", rights_status: "quote_only", note: LII_NOTE });
+const PDF_NOTE = "Text read from the PDF's text layer with pdf.js (unpdf 3.1.0), then tidied line by line; the verifier does not re-run this extraction.";
+/** Shared by the opinions: what the file holds besides the Court's opinions, and why it is open. */
+const OPINION_RIGHTS =
+  "The file also has the Reporter of Decisions' syllabus, which is not part of the opinion, and lists of counsel; no private publisher's headnotes were found. Work of the U.S. Government, 17 U.S.C. 105 (https://www.govinfo.gov/about/policies).";
+const loc = (volume: number, page: number, note?: string): Attempt => {
+  const item = `usrep${volume}${String(page).padStart(3, "0")}`;
+  return {
+    url: `https://tile.loc.gov/storage-services/service/ll/usrep/usrep${volume}/${item}/${item}.pdf`,
+    kind: "pdf",
+    rights_status: GOV,
+    note: note && `U.S. Reports page scans from the Library of Congress, whose item record says "no known restrictions on use or reproduction" (https://www.loc.gov/item/${item}/). ${OPINION_RIGHTS} ${note} ${PDF_NOTE}`,
+  };
+};
 const justia = (url: string): Attempt => ({ url, kind: "html", rights_status: "quote_only" });
 
-const TARGETS: Target[] = [
+const KYC: Target[] = [
   {
     key: "cfr-31-1020-220",
-    title: "31 CFR 1020.220 (eCFR, current version at retrieval)",
+    title: "31 CFR 1020.220 (eCFR, as in force on 2026-12-23)",
     expect: ["1020.220"],
+    section_starts: ["§ 1020.220 "],
     attempts: [
-      { url: "https://www.ecfr.gov/current/title-31/section-1020.220", kind: "html", rights_status: GOV },
-      { url: "https://www.ecfr.gov/api/renderer/v1/content/enhanced/current/title-31?part=1020&section=1020.220", kind: "html", rights_status: GOV, note: "eCFR renderer API: the section as an HTML fragment." },
+      { url: "https://www.ecfr.gov/api/renderer/v1/content/enhanced/2026-12-23/title-31?part=1020&section=1020.220", kind: "html", rights_status: GOV, note: "eCFR renderer API: the section as an HTML fragment, as in force on 2026-12-23, so that an amendment does not change what the link shows." },
       { url: "https://www.govinfo.gov/content/pkg/CFR-2025-title31-vol3/xml/CFR-2025-title31-vol3-sec1020-220.xml", kind: "html", rights_status: GOV, note: "govinfo annual edition (XML), not the current eCFR text." },
     ],
   },
@@ -50,31 +67,69 @@ const TARGETS: Target[] = [
     key: "usc-31-5318",
     title: "31 U.S.C. 5318 (2024 edition), which contains subsection (l)",
     expect: ["5318", "(l)"],
+    // The subsections by their full headings, since "(i)" also numbers clauses; then the notes, which are not the statute.
+    section_starts: [
+      "(a) General Powers of Secretary.",
+      "(b) Limitations on Summons Power.",
+      "(c) Administrative Aspects of Summons.",
+      "(d) Service of Summons.",
+      "(e) Contumacy or Refusal.",
+      "(f) Written and Signed Statement Required.",
+      "(g) Reporting of Suspicious Transactions.",
+      "(h) Anti-Money Laundering Programs.",
+      "(i) Due Diligence for United States Private Banking and Correspondent Bank Accounts Involving Foreign Persons.",
+      "(j) Prohibition on United States Correspondent Accounts With Foreign Shell Banks.",
+      "(k) Bank Records Related to Anti-Money Laundering Programs.",
+      "(l) Identification and Verification of Accountholders.",
+      "(m) Applicability of Rules.",
+      "(n) Reporting of Certain Cross-Border Transmittals of Funds.",
+      "(o) Testing.",
+      "(p) Sharing of Compliance Resources.",
+      "(q) Interagency Coordination and Consultation.",
+      "(Pub. L. 97",
+      "Editorial Notes",
+    ],
     attempts: [{ url: "https://www.govinfo.gov/content/pkg/USCODE-2024-title31/html/USCODE-2024-title31-subtitleIV-chap53-subchapII-sec5318.htm", kind: "html", rights_status: GOV }],
   },
   {
     key: "shultz-416-us-21",
-    title: "California Bankers Ass'n v. Shultz, 416 U.S. 21 (1974)",
-    expect: ["416 U.S. 21", "Shultz"],
-    attempts: [lii("416/21")],
+    title: "California Bankers Ass'n v. Shultz, 416 U.S. 21 (1974) (scan; machine-read text not safe to quote)",
+    expect: ["CALIFORNIA BANKERS ASSN. v. SHULTZ", "416 U. S.", "72-985"],
+    not_safe_to_quote: true,
+    attempts: [
+      {
+        url: "https://www.govinfo.gov/content/pkg/USREPORTS-416/pdf/USREPORTS-416-21.pdf",
+        kind: "pdf",
+        rights_status: GOV,
+        note: `U.S. Reports page scans, 416 U.S. 21-99, from govinfo. ${OPINION_RIGHTS} NOT SAFE TO QUOTE from the text file: about one misread word per page, some of them figures and ordinary words that change the meaning ("crimp" for "crime", "810,000" for "$10,000"). Quote only from the page images in the PDF. ${PDF_NOTE}`,
+      },
+    ],
   },
   {
     key: "miller-425-us-435",
     title: "United States v. Miller, 425 U.S. 435 (1976)",
-    expect: ["425 U.S. 435", "Miller"],
-    attempts: [lii("425/435")],
+    expect: ["UNITED STATES v. MILLER", "425 U. S.", "74-1179"],
+    attempts: [loc(425, 435, 'Pages 435-456. The machine-read text is good enough to quote if the quote is checked against the page image: 4 to 15 misreads in about 6,700 words, such as "coinmunications" and lost footnote marks.')],
   },
   {
     key: "skinner-489-us-602",
     title: "Skinner v. Railway Labor Executives' Ass'n, 489 U.S. 602 (1989)",
-    expect: ["489 U.S. 602", "SKINNER"],
-    attempts: [justia("https://supreme.justia.com/cases/federal/us/489/602/"), lii("489/602")],
+    expect: ["SKINNER v. RAILWAY LABOR EXECUTIVES' ASSN.", "489 U. S.", "87-1555"],
+    attempts: [loc(489, 602, 'Pages 602-655. The machine-read text is good enough to quote if the quote is checked against the page image: 14 to 35 misreads in about 18,700 words, such as "T. L. 0." for "T. L. O." and lost footnote marks.')],
   },
   {
     key: "carpenter-585-us-296",
-    title: "Carpenter v. United States, 585 U.S. 296 (2018), No. 16-402",
+    title: "Carpenter v. United States, 585 U.S. 296 (2018), No. 16-402 (slip opinion)",
     expect: ["16\u2013402", "CARPENTER v. UNITED STATES"],
-    attempts: [justia("https://supreme.justia.com/cases/federal/us/585/16-402/"), lii("16-402")],
+    attempts: [
+      loc(585, 296),
+      {
+        url: "https://www.supremecourt.gov/opinions/17pdf/16-402_h315.pdf",
+        kind: "pdf",
+        rights_status: GOV,
+        note: `Slip opinion from the Supreme Court's own site, issued before the final print, so it has slip page numbers and small wording differences from 585 U.S. 296-406 ("free from officious meddling" became "intermeddling"). Its text is digital, not scanned. The final version (https://www.govinfo.gov/content/pkg/USREPORTS-585/pdf/USREPORTS-585-296.pdf) was not pinned because its text layer drops letters throughout ("identifed", "affrmed"); check quotes against its page images. ${OPINION_RIGHTS} ${PDF_NOTE}`,
+      },
+    ],
   },
   {
     key: "nsbu-ca11-24-10736",
@@ -83,35 +138,81 @@ const TARGETS: Target[] = [
     attempts: [
       justia("https://law.justia.com/cases/federal/appellate-courts/ca11/24-10736/24-10736-2025-12-16.html"),
       { url: "https://www.courtlistener.com/?q=%2224-10736%22", kind: "html", rights_status: "quote_only" },
-      { url: "https://media.ca11.uscourts.gov/opinions/pub/files/202410736.pdf", kind: "pdf", rights_status: GOV, note: `Published opinion PDF from the Eleventh Circuit's own site. Text extracted with "pdftotext -layout -enc UTF-8" (${pdfVersion()}), then tidied line by line; this extraction is not re-run by the verifier.` },
+      { url: "https://media.ca11.uscourts.gov/opinions/pub/files/202410736.pdf", kind: "pdf", rights_status: GOV, note: `Published opinion PDF from the Eleventh Circuit's own site. ${PDF_NOTE}` },
     ],
   },
   {
     key: "rfpa-12-usc-ch35",
     title: "Right to Financial Privacy Act, 12 U.S.C. ch. 35 (2023 edition)",
     expect: ["CHAPTER 35", "3401"],
+    section_starts: ["§34"],
     attempts: [{ url: "https://www.govinfo.gov/content/pkg/USCODE-2023-title12/html/USCODE-2023-title12-chap35.htm", kind: "html", rights_status: GOV }],
   },
 ];
 
-function pdfVersion(): string {
-  const run = Bun.spawnSync(["pdftotext", "-v"]);
-  return (run.stderr.toString() + run.stdout.toString()).split("\n")[0]!.trim() || "pdftotext not found";
+const page = (url: string, rights_status: string, note: string): Attempt[] => [{ url, kind: "html", rights_status, note }];
+const GAO = "Rights: GAO reports are works of the U.S. Government, 17 U.S.C. 105.";
+const GAO_KEPT = "gao.gov refuses automated readers, and the report is in the public domain";
+const CALIFORNIA = "Rights: a report of a California state agency, published for the public. No licence is stated on the page, so it is quoted and linked to, not copied.";
+/** One folder for each Quest. Official reports only, and none that names a private person as at fault. */
+const CITIZEN_DOGE: Record<string, Target[]> = {
+  "citizen-doge/us-federal-payments": [
+    { key: "gao-improper-payments-2025", title: "GAO-26-108694, Payment Integrity: Agencies' Estimated Improper Payments Increased to $186 Billion in Fiscal Year 2025", expect: ["GAO-26-108694", "What GAO Found"], copy_kept: GAO_KEPT, attempts: page("https://www.gao.gov/products/gao-26-108694", GOV, GAO) },
+    { key: "gao-fraud-estimate-2024", title: "GAO-24-105833, Fraud Risk Management: 2018-2022 Data Show Federal Government Loses an Estimated $233 Billion to $521 Billion Annually to Fraud", expect: ["GAO-24-105833", "What GAO Found"], copy_kept: GAO_KEPT, attempts: page("https://www.gao.gov/products/gao-24-105833", GOV, GAO) },
+  ],
+  "citizen-doge/us-ca-state-waste": [
+    { key: "ca-auditor-i2025-1", title: "California State Auditor, Report I2025-1: Investigations of Improper Activities by State Agencies and Employees", expect: ["I2025-1", "Recommendations"], attempts: page("https://www.auditor.ca.gov/reports/i2025-1/", "quote_only", CALIFORNIA) },
+  ],
+  "citizen-doge/us-or-portland-contracting": [
+    { key: "portland-hotline-2026-08", title: "Portland City Auditor, Fraud Hotline: Poor contract planning by City Operations resulted in waste and inefficiency (August 2026)", expect: ["Investigation Findings", "$650,000"], attempts: page("https://www.portland.gov/auditor/fraud-hotline/news/2026/8/19/poor-contract-planning-city-operations-resulted-waste-and", "quote_only", "Rights: the page carries a City of Portland copyright line, so it is quoted and linked to, not copied.") },
+  ],
+  "citizen-doge/us-ca-high-risk": [
+    { key: "ca-auditor-2025-601", title: "California State Auditor, Report 2025-601: State High-Risk Audit Program", expect: ["2025-601", "CalFresh"], attempts: page("https://www.auditor.ca.gov/reports/2025-601/", "quote_only", CALIFORNIA) },
+  ],
+  "citizen-doge/gb-benefit-fraud-error": [
+    {
+      key: "dwp-fraud-error-2026",
+      title: "UK Department for Work and Pensions, Fraud and error in the benefit system, financial year ending 2026 estimates",
+      expect: ["Open Government Licence", "FYE 2026"],
+      attempts: page("https://www.gov.uk/government/statistics/fraud-and-error-in-the-benefit-system-financial-year-ending-fye-2026-estimates/fraud-and-error-in-the-benefit-system-financial-year-ending-fye-2026-estimates", "open_license", "Rights: Open Government Licence v3.0, as the page states. Contains public sector information licensed under the Open Government Licence v3.0."),
+    },
+  ],
+};
+
+const CAUSES: Record<string, Target[]> = { kyc: KYC, ...CITIZEN_DOGE };
+if (process.argv.includes("--restore")) {
+  let failed = 0;
+  for (const plugin of Object.values(PLUGINS)) {
+    const dir = join(import.meta.dir, "..", plugin.snapshots);
+    for (const record of readManifest(dir).snapshots.filter((r) => !existsSync(join(dir, r.text_file)))) {
+      try {
+        const { raw, text } = await readOriginal(record);
+        for (const file of [record.raw_file, record.text_file]) mkdirSync(dirname(join(dir, file)), { recursive: true });
+        // Many pages differ in their markup on every visit; only the bytes that were pinned are kept beside the text.
+        if (contentId(raw) === record.raw_sha256) writeFileSync(join(dir, record.raw_file), raw);
+        writeFileSync(join(dir, record.text_file), text);
+        console.log(`restored ${record.key}`);
+      } catch (error) {
+        failed++;
+        console.log(`FAILED   ${record.key}  ${(error as Error).message}`);
+      }
+    }
+  }
+  process.exit(failed === 0 ? 0 : 1);
 }
 
-function pdfToText(path: string): string {
-  const run = Bun.spawnSync(["pdftotext", "-layout", "-enc", "UTF-8", path, "-"]);
-  if (run.exitCode !== 0) throw new Error(`pdftotext failed: ${run.stderr.toString().trim()}`);
-  return tidyLines(run.stdout.toString("utf8"));
-}
+const cause = process.argv[2]?.startsWith("--") === false ? process.argv[2] : "kyc";
+if (!CAUSES[cause]) throw new Error(`no fetch targets for "${cause}"; known: ${Object.keys(CAUSES).join(", ")}`);
+const TARGETS = CAUSES[cause];
+const DIR = join(import.meta.dir, "../snapshots", cause);
 
 if (process.argv.includes("--reextract")) {
   const manifest = JSON.parse(readFileSync(join(DIR, "manifest.json"), "utf8")) as { snapshots: SnapshotRecord[] };
   for (const record of manifest.snapshots) {
-    if (record.extraction !== HTML_TEXT) continue;
+    if (record.extraction === AS_IS) continue;
     const raw = new Uint8Array(readFileSync(join(DIR, record.raw_file)));
     if (contentId(raw) !== record.raw_sha256) throw new Error(`${record.key}: stored bytes no longer match raw_sha256`);
-    const text = htmlToText(raw);
+    const text = await extractText(record.extraction, raw);
     writeFileSync(join(DIR, record.text_file), text);
     record.text_sha256 = contentId(text);
     console.log(`re-extracted ${record.key}  ${record.text_sha256}`);
@@ -122,7 +223,7 @@ if (process.argv.includes("--reextract")) {
 
 const force = process.argv.includes("--force");
 mkdirSync(join(DIR, "raw"), { recursive: true });
-mkdirSync(join(DIR, "text"), { recursive: true });
+if (TARGETS.some((target) => target.attempts.some((attempt) => attempt.kind !== "csv"))) mkdirSync(join(DIR, "text"), { recursive: true });
 const manifestPath = join(DIR, "manifest.json");
 const kept: SnapshotRecord[] = existsSync(manifestPath) && !force ? JSON.parse(readFileSync(manifestPath, "utf8")).snapshots : [];
 const gapsPath = join(DIR, "gaps.json");
@@ -149,17 +250,19 @@ for (const target of TARGETS) {
         continue;
       }
       const raw = new Uint8Array(await response.arrayBuffer());
-      const rawFile = `raw/${target.key}.${attempt.kind === "pdf" ? "pdf" : attempt.url.endsWith(".xml") ? "xml" : "html"}`;
+      const rawFile = `raw/${target.key}.${attempt.kind !== "html" ? attempt.kind : attempt.url.endsWith(".xml") ? "xml" : "html"}`;
       writeFileSync(join(DIR, rawFile), raw);
-      const text = attempt.kind === "pdf" ? pdfToText(join(DIR, rawFile)) : htmlToText(raw);
+      const extraction = attempt.kind === "pdf" ? PDF_TEXT : attempt.kind === "csv" ? AS_IS : HTML_TEXT;
+      const text = await extractText(extraction, raw);
       const missing = target.expect.filter((marker) => !text.includes(marker));
       if (missing.length > 0) {
         tried.push({ url: attempt.url, at, outcome: `HTTP 200 but the page is not the source (no "${missing.join('", "')}"); ${raw.length} bytes discarded` });
         await Bun.file(join(DIR, rawFile)).delete();
         continue;
       }
-      const textFile = `text/${target.key}.txt`;
-      writeFileSync(join(DIR, textFile), text);
+      // A table is quoted as served, so its raw file is also its text file.
+      const textFile = attempt.kind === "csv" ? rawFile : `text/${target.key}.txt`;
+      if (textFile !== rawFile) writeFileSync(join(DIR, textFile), text);
       pinned = {
         key: target.key,
         title: target.title,
@@ -167,9 +270,12 @@ for (const target of TARGETS) {
         retrieved_at: at,
         raw_sha256: contentId(raw),
         text_sha256: contentId(text),
-        extraction: attempt.kind === "pdf" ? PDF_TEXT : HTML_TEXT,
+        extraction,
         normalizer: NORMALIZER,
         rights_status: attempt.rights_status,
+        section_starts: target.section_starts,
+        not_safe_to_quote: target.not_safe_to_quote,
+        copy_kept: target.copy_kept,
         raw_file: rawFile,
         text_file: textFile,
         note: attempt.note,
@@ -191,5 +297,5 @@ for (const target of TARGETS) {
 }
 
 writeFileSync(manifestPath, `${JSON.stringify({ snapshots }, null, 2)}\n`);
-writeFileSync(gapsPath, `${JSON.stringify({ gaps, refused }, null, 2)}\n`);
+writeFileSync(gapsPath, `${JSON.stringify({ ...before, gaps, refused }, null, 2)}\n`);
 console.log(`\n${snapshots.length} pinned, ${gaps.length} gaps. Wrote ${manifestPath}`);

@@ -35,6 +35,12 @@ test("the KYC cause has the Rule Map parts and the chapter's parts, with its que
     "rule-map/31-cfr-1020.220/who-must-comply",
     "rule-map/31-cfr-1020.220/data-collected",
     "rule-map/31-cfr-1020.220/retention",
+    "reading/31-cfr-1020.220/who",
+    "reading/31-cfr-1020.220/collected",
+    "reading/31-cfr-1020.220/retention",
+    "reading/31-cfr-1020.220/authority",
+    "reading/31-cfr-1020.220/in-general",
+    "reading/31-cfr-1020.220/lifecycle",
     "starting-leads",
     "open-questions",
     "chapter-1/rule-text",
@@ -45,9 +51,13 @@ test("the KYC cause has the Rule Map parts and the chapter's parts, with its que
   ]);
   expect(parts.every((part) => part.status === "open")).toBe(true);
   expect(parts.filter((part) => part.key.includes("question")).every((part) => part.is_exploration === 1)).toBe(true);
-  // One task per Rule Map row was planned, each naming its part and carrying its instruction.
+  // One task per Rule Map row and one per reading question was planned, each naming its part and carrying its instruction.
   const tasks = rows<{ type: string; spec: string; state: string }>(w, "SELECT type, spec, state FROM tasks ORDER BY id");
-  expect(tasks.map((task) => task.type)).toEqual(["map_rule", "map_rule", "describe_effect", "describe_effect", "describe_effect"]);
+  expect(tasks.map((task) => task.type)).toEqual(["map_rule", "map_rule", "describe_effect", "describe_effect", "describe_effect", ...Array(5).fill("reading")]);
+  const questions = tasks.flatMap((task) => (task.type === "reading" ? [JSON.parse(task.spec).params.question as string] : []));
+  expect(new Set(questions).size).toBe(5);
+  // They ask what a text says, never whether a rule is lawful or good.
+  for (const question of questions) expect(question).not.toMatch(/lawful|legal|constitution|valid|effective|should|right to/i);
   expect(tasks.every((task) => task.state === "open" && JSON.parse(task.spec).instruction.length > 20)).toBe(true);
   expect(rows(w, "SELECT 1 FROM tasks t WHERE NOT EXISTS (SELECT 1 FROM task_parts tp WHERE tp.task_id = t.id)")).toEqual([]);
 });
@@ -101,14 +111,15 @@ test("the fixture cause loads through the same loader with its own deliverables,
   expect(rows(w, "SELECT key, kind FROM deliverables ORDER BY id")).toEqual([
     { key: "guide", kind: "guide" },
     { key: "notes-base", kind: "notes" },
+    { key: "seed-sheet", kind: "guide" },
   ]);
   expect(rows<{ n: number }>(w, "SELECT count(*) AS n FROM deliverables WHERE depends_on IS NOT NULL")[0]!.n).toBe(1);
   expect(rows<{ key: string }>(w, "SELECT key FROM parts ORDER BY id").map((part) => part.key)).toEqual([
-    "tomato/sowing", "tomato/watering", "notes/tomato", "notes/elsewhere",
+    "tomato/sowing", "tomato/watering", "notes/tomato", "notes/elsewhere", "seeds/keeping",
   ]);
   const stored = w.engine.charter.config(w.causeId)!;
   expect(stored.labels).toEqual({ evidence_type: ["instruction", "observation"], season: ["spring", "summer", "autumn", "winter"] });
-  expect(stored.taskTypes).toEqual(["note_fact"]);
+  expect(stored.taskTypes).toEqual(["note_fact", "reading"]);
   // The two causes share no label and no task type: neither leaked into the other or into the core.
   expect(stored.labels.evidence_type!.some((label) => kyc.config.labels.evidence_type!.includes(label))).toBe(false);
 });
@@ -159,7 +170,7 @@ test("every configured search anchor occurs in its pinned snapshot; decoy terms 
   for (const plugin of [kyc, fixture]) {
     const dir = join(ROOT, plugin.snapshots);
     const texts = new Map(readManifest(dir).snapshots.map((record) => [record.key, new Uint8Array(readFileSync(join(dir, record.text_file)))]));
-    for (const template of plugin.config.templates ?? []) {
+    for (const template of (plugin.config.templates ?? []).filter((t) => t.type !== "reading")) {
       const found = findQuote(texts.get(template.source)!, String(template.params!.anchor));
       expect(found).not.toBeNull();
       expect(found!.quote.toLowerCase()).toContain(String(template.params!.anchor).toLowerCase());

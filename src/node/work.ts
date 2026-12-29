@@ -1,7 +1,7 @@
-// Node side. What a scripted worker does with a task. It stands in for a node
-// running its own model: it makes no model call, and everything it submits is
-// copied from the pinned snapshot by code.
-import { checkQuoteOffset, type ClaimBody, quoteHasTerms } from "../protocol/index.ts";
+// Node side. What a scripted worker does with a task. It makes no model call, and
+// everything it submits is copied from the pinned snapshot by code. A worker that
+// runs a contributor's own model is in model-worker.ts.
+import { checkQuoteOffset, type ClaimBody, quoteHasTerms, sumTable, type TableAsk, tableProposition } from "../protocol/index.ts";
 
 /** Lines longer than this are narrowed to the sentence around the anchor. */
 const MAX_QUOTE_CHARS = 600;
@@ -33,24 +33,36 @@ export interface TaskSpec {
   instruction: string;
   role?: string;
   inputs?: { snapshot: string }[];
-  params?: { anchor?: string; evidence_type?: string; class?: "D" | "S"; normalizer?: string; [name: string]: unknown };
+  params?: { anchor?: string; evidence_type?: string; class?: "D" | "S"; normalizer?: string; table?: TableAsk; [name: string]: unknown };
 }
 
-/** Builds the claim a work task asks for, or null if the anchor is not in the snapshot. */
+/** The one proposition the current rubric can test: that the quote contains a term. */
+export const mentions = (term: string) => `The quoted passage mentions "${term}".`;
+
+/** Builds the claim a work task asks for, or null if the snapshot does not hold what it asks about. */
 export function workClaim(spec: TaskSpec, snapshot: string, text: Uint8Array): ClaimBody | null {
+  const shared = {
+    snapshot,
+    evidence_type: spec.params?.evidence_type ?? "",
+    class: spec.params?.class ?? "S",
+    normalizer: spec.params?.normalizer ?? "text-v1",
+  };
+  if (spec.params?.table) {
+    const summed = sumTable(text, spec.params.table);
+    if (!summed.ok) return null;
+    const { table, first } = summed;
+    return { ...shared, ...first, quote: new TextDecoder().decode(text.subarray(first.start, first.end)), proposition: tableProposition(table), table };
+  }
   const anchor = spec.params?.anchor;
   if (!anchor) return null;
   const found = findQuote(text, anchor);
   if (!found) return null;
   return {
-    snapshot,
+    ...shared,
     quote: found.quote,
     start: found.start,
     end: found.end,
-    proposition: `The quoted passage mentions "${anchor}".`,
-    evidence_type: spec.params?.evidence_type ?? "",
-    class: spec.params?.class ?? "S",
-    normalizer: spec.params?.normalizer ?? "text-v1",
+    proposition: mentions(anchor),
     terms: [anchor],
   };
 }
@@ -65,6 +77,7 @@ export interface Packet {
  * fetched itself, then apply the rubric's plain rule.
  */
 export function honestReview(packet: Packet, text: Uint8Array): { answer: string; reason: string } {
+  if (packet.claim.reading) throw new Error("a script cannot review what a passage says");
   const located = checkQuoteOffset(text, packet.claim);
   if (located.outcome !== "pass") return { answer: "not_supported", reason: `quote not found at the stated offsets: ${located.reason}` };
   const terms = packet.claim.terms ?? [];

@@ -35,6 +35,8 @@ export interface TaskTemplate {
   params?: Record<string, unknown>;
   /** Links added once both claims are verified: this template's claim -> the other's. */
   links?: { kind: string; to: string }[];
+  /** Earlier templates whose verified claims this reading task offers to build on. It waits until each has one. */
+  restsOn?: string[];
 }
 
 export interface Rubric {
@@ -54,6 +56,53 @@ export interface ReviewPolicy {
   decoys: string[];
 }
 
+/** Lets the swarm add its own follow-up questions, within limits set here once. */
+export interface FollowUps {
+  /** Key of the deliverable that adopted questions become parts of. */
+  deliverable: string;
+  /** Questions that may ever be adopted. This is what bounds the work. */
+  max: number;
+  /** Adopted questions that may be waiting for an answer at one time. */
+  atOnce: number;
+}
+
+/** Something worth asking. It is ready to be worked on once it has a plug-in; until then it is only listed. */
+export interface Quest {
+  key: string;
+  /** The name of the Quest line it belongs to. */
+  line: string;
+  title: string;
+  /** Where it applies, in words, e.g. a country, or a city in one. */
+  place: string;
+  /** Which level of government or organization, in words. */
+  level: string;
+  /** What an answer would tell people, in one or two sentences. */
+  summary: string;
+  /** Its charter and the folder of its pinned snapshots, relative to the repository root. */
+  plugin?: { config: CauseConfig; snapshots: string };
+}
+
+/** A Quest as its line lists it. With questions it can be worked on; without, it waits for somebody to write them. */
+export interface QuestDraft extends Omit<Quest, "line" | "plugin"> {
+  /** Folder of its pinned sources, relative to the repository root. */
+  snapshots?: string;
+  /** [part key, what the part is about, source key, question] */
+  questions?: [key: string, name: string, source: string, question: string][];
+}
+
+/** One use the swarm is put to: a subject with many quests, in the order they should start. */
+export interface QuestLine {
+  name: string;
+  goal: string;
+  /** What each task tells its worker. */
+  instruction: string;
+  /** What its findings promise, and what they leave out. Part of every charter. */
+  promise: string;
+  evidenceType: string;
+  intendedUsers: string;
+  quests: QuestDraft[];
+}
+
 export interface CauseConfig {
   key: string;
   charter: string;
@@ -66,6 +115,8 @@ export interface CauseConfig {
   rubric?: Rubric;
   review?: ReviewPolicy;
   templates?: TaskTemplate[];
+  /** Left out, the cause asks only what its templates ask. */
+  followUps?: FollowUps;
   /** Cause-specific data the core stores with the charter and never reads. */
   extra?: unknown;
 }

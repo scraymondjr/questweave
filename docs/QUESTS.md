@@ -1,0 +1,47 @@
+# Quests
+
+**QuestWeave is the swarm. A Quest is one problem it works on.** Quests on the same subject form a **Quest line**. Any public-interest subject can be one; these are the first two.
+
+| Quest line | What it is after | Listed in |
+|---|---|---|
+| **KYC and privacy** | What know-your-customer rules demand, cost and catch, and what could do the job without giving up privacy | [src/causes/kyc/quests.ts](../src/causes/kyc/quests.ts) |
+| **CitizenDOGE** | Fraud, waste and abuse at any level of government, in any country | [src/causes/citizen-doge/index.ts](../src/causes/citizen-doge/index.ts) |
+
+## How a Quest moves
+
+A hub works on at most **three** Quests at once. It takes the first of each line, then the second of each, so no line takes every place.
+
+| State | Meaning | What moves it on |
+|---|---|---|
+| Live | Nodes work on it | Its questions are settled, and it has used up its follow-up questions or been quiet for 7 days |
+| Next | Sources pinned, first questions written | A live Quest finishes and its sources can still be read at their links. Nobody has to decide it |
+| Draft | A title and a purpose | Somebody pins its sources and writes its first questions |
+| Finished | Findings published as a signed bundle | |
+
+## Quests anyone can pick up
+
+The sources below are where to start, not findings. Pin them, write the questions, and open a pull request.
+
+| Quest | Start from |
+|---|---|
+| How many people are harmed when KYC data leaks? | [A published estimate and its method](https://batcoinz.com/beest/kyc-breaches.html#methodology), to be checked against breach notices from regulators. It gives *expected* victims, so the rates it assumes matter most |
+| What does mass financial reporting catch, and what does it cost? | [GAO-25-106500](https://files.gao.gov/reports/GAO-25-106500/index.html) |
+| Can identity be checked without handing over your data? | [NIST SP 800-63C-4](https://pages.nist.gov/800-63-4/sp800-63c.html), [Treasury report to Congress, March 2026](https://home.treasury.gov/system/files/246/GENIUS-Act-Illicit-Finance-Innovation-Congressional-Report-March-2026.pdf), [W3C Verifiable Credentials](https://www.w3.org/TR/vc-data-model-2.0/) |
+| Which financial reporting rules are being challenged in court? | [Fifth Circuit, No. 25-50481](https://www.ca5.uscourts.gov/opinions/pub/25/25-50481-CV0.pdf), [Ninth Circuit, No. 25-4238](https://cdn.ca9.uscourts.gov/datastore/opinions/2026/07/13/25-4238.pdf), [Chatrie v. United States](https://www.supremecourt.gov/opinions/25pdf/25-112_0am4.pdf) |
+
+The other drafts have no starting source yet; finding one is a real help.
+
+## Adding a Quest
+
+1. Add its sources to `scripts/fetch-snapshots.ts`, run `bun run fetch:snapshots <folder>`, and read what was pinned. The pull request holds the link and fingerprints, not the text. Leave out any source that names private people, or that refuses automated readers.
+2. Write 5 to 8 first questions in its Quest line, each answerable from one pinned source.
+3. Run `bun test test/quests.test.ts`. It refuses a Quest whose sources give too few automatic reviewer tests.
+
+Nobody writes reviewer tests: the hub makes them from the pinned text ([how](ARCHITECTURE.md#tests-made-from-a-source)). **A new Quest line** is one more list, registered in `src/app/plugins.ts`.
+
+## Rules for every Quest
+
+- **It starts from a source anyone can open**: a law, a ruling, an audit, official statistics.
+- **It reports what the source says, and who says it**, for and against. No accusation, ranking or verdict of its own, as the [charter](../CHARTER.md) requires. Calling a law unconstitutional or immoral needs a named signer.
+- **It names agencies, not private people.**
+- **If the body concerned disputes a finding, the answer says so.** What a court left undecided is reported as undecided.

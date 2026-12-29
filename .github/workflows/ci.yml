@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run check:deps
+      # Sources are linked to, not copied. The cache keeps CI from asking their publishers on every run.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            snapshots/**/raw
+            snapshots/**/text
+          key: sources-${{ hashFiles('snapshots/**/manifest.json') }}
+          enableCrossOsArchive: true
+      - run: bun run fetch:snapshots --restore
+      - run: bun run verify:snapshots
+      # The simulations are heavy; shared runners need more than the default 5 s a test.
+      - run: bun test --timeout 30000
+      - run: bun run accept:m1
+      - run: bun run accept:decentralized
+
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t hub .
+      - name: The hub reads its sources, starts on an empty volume, and is the same hub after a restart
+        run: |
+          docker run -d --name hub -p 8080:8080 -v hub:/data -e PUBLIC_URL=http://127.0.0.1:8080 hub
+          key() {
+            for _ in $(seq 60); do
+              if curl -fsS http://127.0.0.1:8080/v1/hub 2>/dev/null | jq -er .signer; then return; fi
+              sleep 2
+            done
+            docker logs hub >&2
+            return 1
+          }
+          before=$(key)
+          docker logs hub
+          docker logs hub 2>&1 | grep '"ready":true' | jq -e '.live | length == 3'
+          docker restart hub
+          test "$(key)" = "$before"

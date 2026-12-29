@@ -1,6 +1,6 @@
 // L1. Causes, deliverables and parts, and the loader that turns a cause
 // plug-in's config into rows. A charter with no deliverable is refused.
-import { canonical, CHARTER, objectId } from "../protocol/index.ts";
+import { canonical, CHARTER, objectId, MIN_REVIEWERS, READING_TASK } from "../protocol/index.ts";
 import { isText, type Store } from "../store/index.ts";
 import type { CauseConfig } from "./config.ts";
 
@@ -218,6 +218,12 @@ export class Charter {
       .get(causeId, key)?.id;
   }
 
+  deliverableId(causeId: number, key: string): number | undefined {
+    return this.store.db
+      .query<{ id: number }, [number, string]>("SELECT id FROM deliverables WHERE cause_id = ? AND key = ?")
+      .get(causeId, key)?.id;
+  }
+
   private loaded(causeId: number, created: boolean): LoadedCause {
     const cause = this.cause(causeId)!;
     const keyed = (table: "deliverables" | "parts") =>
@@ -319,6 +325,12 @@ export function charterRefusal(config: CauseConfig): QueueError | null {
       return invalid(`template ${t.key}: evidence type ${t.evidenceType} is not configured`);
     }
     if (t.class !== "D" && t.class !== "S") return invalid(`template ${t.key}: class must be D or S`);
+    if ((t.type === READING_TASK) !== isText(t.params?.question)) return invalid(`template ${t.key}: a "${READING_TASK}" task, and no other, has params.question`);
+    if (t.type === READING_TASK && t.class !== "S") return invalid(`template ${t.key}: a reading must be class S`);
+    const premises = t.restsOn ?? [];
+    if (premises.length > 0 && t.type !== READING_TASK) return invalid(`template ${t.key}: only a "${READING_TASK}" task can rest on others`);
+    const later = premises.find((key) => key === t.key || !templates.has(key));
+    if (later) return invalid(`template ${t.key}: rests on ${later}, which is not an earlier template`);
   }
   for (const t of config.templates ?? []) {
     const unknown = (t.links ?? []).find((link) => !templates.has(link.to));
@@ -329,6 +341,15 @@ export function charterRefusal(config: CauseConfig): QueueError | null {
   }
   if ((config.templates ?? []).some((t) => t.class === "S") && !(config.rubric && config.review)) {
     return invalid("class S templates need a rubric and a review policy");
+  }
+  if (config.review && !(Number.isInteger(config.review.reviewers) && config.review.reviewers >= MIN_REVIEWERS)) {
+    return invalid(`a claim needs at least ${MIN_REVIEWERS} reviewers`);
+  }
+  if (config.followUps) {
+    const { deliverable, max, atOnce } = config.followUps;
+    if (!seen.has(deliverable)) return invalid(`followUps: no deliverable ${deliverable}`);
+    if (![max, atOnce].every((n) => Number.isInteger(n) && n > 0)) return invalid("followUps: max and atOnce must be positive whole numbers");
+    if (![...templates].some((key) => config.templates!.find((t) => t.key === key)!.type === READING_TASK)) return invalid(`followUps grow out of "${READING_TASK}" tasks, and there are none`);
   }
   return null;
 }

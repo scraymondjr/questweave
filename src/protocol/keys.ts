@@ -21,6 +21,11 @@ export function isKeyId(value: unknown): value is string {
   return typeof value === "string" && /^ed25519:[A-Za-z0-9_-]{43}$/.test(value);
 }
 
+/** A person as published: a number and nothing else, so that no name can be put there. */
+export function isPersonId(value: unknown): value is string {
+  return typeof value === "string" && /^p-[0-9]{1,9}$/.test(value);
+}
+
 export function signText(pair: KeyPair, text: string): string {
   const key = createPrivateKey({
     key: { kty: "OKP", crv: "Ed25519", x: pair.id.slice(KEY_PREFIX.length), d: pair.secret },

@@ -4,9 +4,10 @@ import { cpSync, mkdtempSync, readFileSync, renameSync, rmSync, truncateSync, wr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ROOT } from "../src/app/engine.ts";
+import { PLUGINS } from "../src/app/plugins.ts";
 import * as kyc from "../src/causes/kyc/index.ts";
-import { htmlToText, readManifest, snapshotBody, tidyLines, verifySnapshot, verifySnapshotDir } from "../src/evidence/index.ts";
-import { contentId, OPEN_RIGHTS } from "../src/protocol/index.ts";
+import { readManifest, snapshotBody, verifySnapshot, verifySnapshotDir } from "../src/evidence/index.ts";
+import { contentId, htmlToText, OPEN_RIGHTS, tidyLines } from "../src/protocol/index.ts";
 import { ops, world } from "./helpers.ts";
 
 const DIR = join(ROOT, kyc.snapshots);
@@ -33,19 +34,42 @@ test("all eight targets are pinned, each with URL, retrieval date, both hashes, 
     "skinner-489-us-602", "carpenter-585-us-296", "nsbu-ca11-24-10736", "rfpa-12-usc-ch35",
   ]);
   for (const record of manifest.snapshots) {
-    expect(record.url).toMatch(/^https:\/\/(www\.ecfr\.gov|www\.govinfo\.gov|www\.law\.cornell\.edu|media\.ca11\.uscourts\.gov)\//);
+    expect(record.url).toMatch(/^https:\/\/(www\.ecfr\.gov|www\.govinfo\.gov|tile\.loc\.gov|www\.supremecourt\.gov|media\.ca11\.uscourts\.gov)\//);
     expect(Number.isNaN(Date.parse(record.retrieved_at))).toBe(false);
     expect(record.raw_sha256).toMatch(/^sha256:[0-9a-f]{64}$/);
     expect(record.text_sha256).toMatch(/^sha256:[0-9a-f]{64}$/);
-    expect(["html-text-v1", "pdftotext-layout-v1"]).toContain(record.extraction);
-    expect(["public_domain", "quote_only"]).toContain(record.rights_status);
+    expect(["html-text-v1", "pdfjs-text-v1"]).toContain(record.extraction);
+    expect(record.rights_status).toBe("public_domain");
   }
-  // Government-hosted text is public domain; third-party pages are quote-only and stay out of bundles.
-  const open = manifest.snapshots.filter((record) => OPEN_RIGHTS.includes(record.rights_status)).map((record) => record.key);
-  expect(open).toEqual(["cfr-31-1020-220", "usc-31-5318", "nsbu-ca11-24-10736", "rfpa-12-usc-ch35"]);
+  // They may be copied, but are linked to like any other source.
+  expect(OPEN_RIGHTS).toContain("public_domain");
+  expect(manifest.snapshots.filter((record) => record.copy_kept)).toEqual([]);
   const gaps = JSON.parse(readFileSync(join(DIR, "gaps.json"), "utf8")) as { gaps: unknown[]; refused: { tried: { outcome: string }[] }[] };
   expect(gaps.gaps).toEqual([]);
   expect(gaps.refused.flatMap((entry) => entry.tried).length).toBeGreaterThanOrEqual(5);
+});
+
+test("a snapshot whose text is not safe to quote is flagged, says so in its title and lead, and no task quotes it", () => {
+  const unsafe = manifest.snapshots.filter((record) => record.note?.includes("NOT SAFE TO QUOTE")).map((record) => record.key);
+  expect(unsafe).toEqual(["shultz-416-us-21"]);
+  expect(manifest.snapshots.filter((record) => record.not_safe_to_quote).map((record) => record.key)).toEqual(unsafe);
+  const { leads } = kyc.config.extra as { leads: { source: string; name: string }[] };
+  for (const key of unsafe) {
+    expect(manifest.snapshots.find((record) => record.key === key)!.title).toContain("not safe to quote");
+    expect(leads.find((lead) => lead.source === key)!.name).toContain("not safe to quote");
+    expect(kyc.config.templates!.map((template) => template.source)).not.toContain(key);
+  }
+});
+
+test("the repository holds no copy of a source but those marked as kept, and those are free to copy", () => {
+  const tracked = new Set(Bun.spawnSync(["git", "ls-files", "snapshots"], { cwd: ROOT }).stdout.toString().split("\n"));
+  for (const { snapshots } of Object.values(PLUGINS)) {
+    for (const record of readManifest(join(ROOT, snapshots)).snapshots) {
+      expect(tracked.has(`${snapshots}/${record.text_file}`)).toBe(record.copy_kept !== undefined);
+      expect(tracked.has(`${snapshots}/${record.raw_file}`)).toBe(record.copy_kept !== undefined);
+      if (record.copy_kept) expect([...OPEN_RIGHTS, "fixture_original"]).toContain(record.rights_status);
+    }
+  }
 });
 
 test("every pinned snapshot verifies from the local files", () => {
@@ -98,6 +122,14 @@ test("truncated, appended-to, swapped and missing files are detected", () => {
     expect(verifySnapshot(dir, b).ok).toBe(false);
     rmSync(join(dir, a.text_file));
     expect(verifySnapshot(dir, a).problems).toContain(`text file ${a.text_file} is missing`);
+    // A text held elsewhere serves as well, if it is the pinned one.
+    expect(verifySnapshot(dir, a, new Uint8Array(readFileSync(join(DIR, a.text_file)))).ok).toBe(true);
+    expect(verifySnapshot(dir, a, new Uint8Array(readFileSync(join(DIR, b.text_file)))).ok).toBe(false);
+    // The bytes as served may be missing, but not where a copy is kept.
+    cpSync(join(DIR, a.text_file), join(dir, a.text_file));
+    rmSync(join(dir, a.raw_file));
+    expect(verifySnapshot(dir, a).ok).toBe(true);
+    expect(verifySnapshot(dir, { ...a, copy_kept: "for this test" }).ok).toBe(false);
   });
 });
 

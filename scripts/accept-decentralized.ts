@@ -5,7 +5,7 @@
 // Ed25519-signed requests. No model is called and nothing leaves the machine.
 // Prints what really happened; exits non-zero if any check fails.
 import { Database } from "bun:sqlite";
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Subprocess } from "bun";
@@ -14,7 +14,9 @@ import { PLUGINS } from "../src/app/plugins.ts";
 import { readManifest, verifySnapshot } from "../src/evidence/index.ts";
 import { PROJECT_NAME } from "../src/name.ts";
 import { HubClient } from "../src/node/client.ts";
+import type { Metrics } from "../src/surfaces/index.ts";
 import { contentId, generateKeyPair, type KeyPair, MANIFEST, open, seal } from "../src/protocol/index.ts";
+import { localTexts } from "./local-texts.ts";
 
 const TTL_MS = 1500;
 const MAX_LEASE_MS = 6000;
@@ -73,7 +75,7 @@ async function startHub(name: string, cause: string, data: string, extra: string
 }
 const admin = (...args: string[]) => run([src("app/admin.ts"), ...args]);
 const worker = (hub: HubProcess, name: string, key: string, ...extra: string[]) =>
-  [src("node/worker-main.ts"), "--url", hub.url, "--hub", hub.id, "--key", key, "--name", name, ...extra];
+  [src("node/worker-main.ts"), "--url", hub.url, "--hub", hub.id, "--key", key, "--name", name, "--sources", sources, ...extra];
 const getSigned = async (url: string) => {
   const opened = open(await (await fetch(url)).json());
   if (!opened.ok) throw new Error(`${url}: reply is not signed`);
@@ -81,6 +83,7 @@ const getSigned = async (url: string) => {
 };
 
 const tmp = mkdtempSync(join(tmpdir(), "accept-decentralized-"));
+const sources = localTexts(join(tmp, "sources"));
 try {
   say(`${PROJECT_NAME} decentralized acceptance: lease TTL ${TTL_MS} ms, hard lease deadline ${MAX_LEASE_MS} ms, real clock, scratch folder ${tmp}`);
 
@@ -128,17 +131,23 @@ try {
     writeFileSync(join(tmp, `${name}.key.json`), JSON.stringify(keys[name]), { mode: 0o600 });
   }
   const keyFile = (name: string) => join(tmp, `${name}.key.json`);
-  writeFileSync(join(tmp, "enrolled.json"), JSON.stringify(Object.values(keys).map((key) => key.id)));
+  writeFileSync(join(tmp, "enrolled.json"), JSON.stringify(Object.fromEntries(Object.values(keys).map((key, i) => [`p-${i + 1}`, [key.id]]))));
   const hubA = await startHub("Hub A", "kyc", join(tmp, "hub-a"), ["--ttl", `${TTL_MS}`, "--max-lease", `${MAX_LEASE_MS}`, "--allow", join(tmp, "enrolled.json")]);
-  const hubB = await startHub("Hub B", "fixture", join(tmp, "hub-b"), ["--ttl", `${TTL_MS}`]);
+  const mistyped = await run([src("app/hub-main.ts"), "--data", join(tmp, "hub-x"), "--cause", "kyc", "--allow", join(tmp, "enroled.json")]);
+  say(`  a hub whose --allow path is mistyped -> exit ${mistyped.code}: ${mistyped.out.trim().slice(0, 120)}`);
+  check("a hub with no readable allow-list does not start", mistyped.code !== 0 && !mistyped.out.includes('"ready"'));
+  // Hub B only imports. No worker joins it, so it can run without an allow-list.
+  const hubB = await startHub("Hub B", "fixture", join(tmp, "hub-b"), ["--ttl", `${TTL_MS}`, "--dev-open-registration"]);
+  check("Hub A enrols four people; Hub B says that its open registration guarantees no independence", hubA.ready.enrolled.people === 4 && String(hubB.ready.independence).startsWith("NOT GUARANTEED"));
   check("two hub processes, two different Ed25519 hub keys", hubA.child.pid !== hubB.child.pid && hubA.id !== hubB.id && hubA.id.startsWith("ed25519:"));
   const infoA = await getSigned(`${hubA.url}/v1/hub`);
   const infoB = await getSigned(`${hubB.url}/v1/hub`);
   say(`  GET ${hubA.url}/v1/hub -> signed by ${infoA.signer}: ${JSON.stringify(infoA.body.causes)}`);
   say(`  GET ${hubB.url}/v1/hub -> signed by ${infoB.signer}: ${JSON.stringify(infoB.body.causes)}`);
   check("each hub's description is signed by its own key", infoA.signer === hubA.id && infoB.signer === hubB.id);
-  check("Hub A pinned all 8 KYC snapshots and planned the 5 Rule Map tasks", hubA.ready.snapshots_pinned === 8 && hubA.ready.tasks_planned === 5);
-  check("the fixture cause loaded on Hub B through the same loader", (infoB.body.causes as { key: string }[])[0]!.key === "garden-guide" && hubB.ready.snapshots_pinned === 1);
+  check("Hub A pinned all 8 KYC snapshots and planned the 5 Rule Map tasks and 5 readings", hubA.ready.snapshots_pinned === 8 && hubA.ready.tasks_planned === 10);
+  check("Hub A says that no planted claims are loaded, so that it will settle no reading", String(hubA.ready.planted_claims).startsWith("NONE LOADED"));
+  check("the fixture cause loaded on Hub B through the same loader", (infoB.body.causes as { key: string }[])[0]!.key === "garden-guide" && hubB.ready.snapshots_pinned === 2);
 
   section("4. The KYC cause as loaded on Hub A");
   const dbA = () => new Database(join(hubA.data, "hub.sqlite"), { readonly: true });
@@ -151,7 +160,7 @@ try {
     const parts = db.query<{ key: string }, []>("SELECT key FROM parts ORDER BY id").all().map((part) => part.key);
     show(parts.join("\n"));
     check("deliverables are the evidence base and the rights report; no bill", JSON.stringify(deliverables.map((d) => d.kind)) === '["evidence","report"]');
-    check("12 parts: 5 Rule Map rows, leads, open questions, and the chapter's 5 parts", parts.length === 12 && parts.filter((key) => key.startsWith("rule-map/")).length === 5);
+    check("18 parts: 5 Rule Map rows, 6 readings, leads, open questions, and the chapter's 5 parts", parts.length === 18 && parts.filter((key) => key.startsWith("reading/")).length === 6 && parts.filter((key) => key.startsWith("rule-map/")).length === 5);
     check("the chapter's two questions are open parts, and no claim or judgment exists yet", db.query("SELECT 1 FROM parts WHERE key LIKE 'chapter-1/question-%' AND status = 'open'").all().length === 2 && db.query("SELECT 1 FROM claims").all().length === 0);
     db.close();
   }
@@ -185,8 +194,11 @@ try {
     return { name, child, out: new Response(child.stdout).text() };
   });
   await Bun.sleep(400);
-  const sockets = Bun.spawnSync(["ss", "-ltnpH"]).stdout.toString();
-  const listening = (pid: number) => sockets.split("\n").filter((line) => line.includes(`pid=${pid},`));
+  // `ss` exists only on Linux; macOS ships `lsof`.
+  const mac = process.platform === "darwin";
+  const sockets = Bun.spawnSync(mac ? ["lsof", "-nP", "-iTCP", "-sTCP:LISTEN"] : ["ss", "-ltnpH"]).stdout.toString();
+  const listening = (pid: number) => sockets.split("\n").filter((line) => (mac ? line.split(/\s+/)[1] === `${pid}` : line.includes(`pid=${pid},`)));
+  const onlyLoopback = (pid: number) => listening(pid).length > 0 && listening(pid).every((line) => line.split(/\s+/)[mac ? 8 : 3]!.startsWith("127.0.0.1:"));
   const outs: Record<string, string> = {};
   for (const { name, child, out } of honest) {
     outs[name] = await out;
@@ -200,43 +212,53 @@ try {
   check("every Rule Map task was worked, each after the worker verified the snapshot hash itself", work.length === 5 && work.every((line) => line.accepted && line.snapshot_verified && line.claims[0].ok));
   check("the task the lazy node let lapse was re-leased to an honest node as attempt 2", work.filter((line) => line.attempt === 2).length === 1);
   check("heartbeats were answered", work.every((line) => line.heartbeat === "continue"));
-  if (sockets.trim() === "") say("  n/a   listening-socket check: `ss` gave no output on this machine");
-  else {
-    show([...listening(hubA.child.pid), ...listening(hubB.child.pid)].join("\n"));
-    check("pull-only: both hubs listen on 127.0.0.1, and no worker process listens on any port",
-      listening(hubA.child.pid).some((line) => line.includes("127.0.0.1:")) && listening(hubB.child.pid).length > 0 && honest.every(({ child }) => listening(child.pid).length === 0));
-  }
+  show([...listening(hubA.child.pid), ...listening(hubB.child.pid)].join("\n"));
+  check("pull-only: both hubs listen on 127.0.0.1 only, and no worker process listens on any port",
+    onlyLoopback(hubA.child.pid) && onlyLoopback(hubB.child.pid) && honest.every(({ child }) => listening(child.pid).length === 0));
 
   section("8. The lazy node, part two: it reviews without looking");
   const late = await run(worker(hubA, "lazy", keyFile("lazy"), "--mode", "lazy-review"));
   show(late.out);
   check('it answered "supported" to its first review, and the hub took the answer without comment', did(late.out, "lazy-review").answer === "supported" && did(late.out, "lazy-review").accepted === true);
-  check("its next request for a review got nothing", did(late.out, "next-review-lease").lease === null);
+  {
+    const next = did(late.out, "next-review-lease").lease;
+    const db = dbA();
+    const kind = next && db.query<{ kind: string }, [string]>("SELECT kind FROM review_tasks WHERE task_uid = ?").get(next.task)?.kind;
+    db.close();
+    check("its next request for a review got another seeded claim, which is its way back, and no real one", kind === "canary");
+  }
 
   // ---------------------------------------------------------------- 9
   section("9. What Hub A recorded (operator status, from its database and event log)");
   const statusRun = await admin("status", "--data", hubA.data);
   const status = JSON.parse(statusRun.out);
   const m = status.metrics;
-  const short = (id: string) => Object.entries(keys).find(([, key]) => key.id === id)?.[0] ?? id;
+  const person = (name: string) => `p-${Object.keys(keys).indexOf(name) + 1}`;
   say(`  claims: ${JSON.stringify(status.claims)}; tasks: ${JSON.stringify(status.tasks)}`);
   say(`  progress: ${JSON.stringify(status.causes[0].progress)}`);
   say(`  requests rejected: ${JSON.stringify(m.requestsRejected)}; results rejected: ${JSON.stringify(m.results.rejected)}`);
   say(`  check receipts: ${JSON.stringify(m.checks)}; reviews of real claims: ${m.reviews}; seeded claims: ${JSON.stringify(m.canaries)}`);
-  for (const [node, trust] of Object.entries(m.trust as Record<string, { score: number; good: number; bad: number; canaryFails: number }>)) {
-    say(`  trust ${short(node).padEnd(9)} ${trust.score.toFixed(3)}  (good ${trust.good}, bad ${trust.bad}, failed seeded claims ${trust.canaryFails})`);
+  for (const [who, trust] of Object.entries(m.trust as Metrics["trust"])) {
+    const { work, review } = trust;
+    say(`  ${who}: work score ${work.score.toFixed(3)} (good ${work.good}, bad ${work.bad}); review score ${review.score.toFixed(3)} (good ${review.good}, failed seeded claims ${review.canaryFails}, may review: ${review.allowed})`);
   }
-  const trust = (name: string) => m.trust[keys[name]!.id] as { score: number; canaryFails: number };
+  const trust = (name: string) => (m.trust as Metrics["trust"])[person(name)]!.review;
   check("deterministic checks: 10 receipts, all pass (snapshot hash and quote/offset for each of 5 claims)", m.checks.pass === 10 && m.checks.fail === 0);
   check("blind review: 10 reviews of real claims, and all 5 claims verified", m.reviews === 10 && status.claims.verified === 5 && Object.keys(status.claims).length === 1);
-  check("parts done: evidence base 5 of 7, rights report 2 of 5", JSON.stringify(status.causes[0].progress.map((p: any) => [p.done, p.total])) === "[[5,7],[2,5]]");
+  check("parts done: evidence base 5 of 13, rights report 2 of 5", JSON.stringify(status.causes[0].progress.map((p: any) => [p.done, p.total])) === "[[5,13],[2,5]]");
+  {
+    const db = dbA();
+    const untouched = db.query<{ n: number }, []>("SELECT count(*) AS n FROM tasks WHERE type = 'reading' AND state = 'open' AND attempts = 0").get()!.n;
+    db.close();
+    check("the 5 readings are still open and never leased: a scripted worker does not claim to read", untouched === 5);
+  }
   check("seeded claim catch: the lazy node accepted one and was caught", m.canaries.fooled === 1 && trust("lazy").canaryFails === 1);
-  check("trust penalty: the lazy node is below the review threshold (0.4); every honest node is above 0.5", trust("lazy").score < 0.4 && ["honest-1", "honest-2", "honest-3"].every((name) => trust(name).score > 0.5 && trust(name).canaryFails === 0));
+  check("review rights: the lazy node lost them; every honest node keeps them and scores above 0.5", !trust("lazy").allowed && trust("lazy").owed === 3 && ["honest-1", "honest-2", "honest-3"].every((name) => trust(name).allowed && trust(name).score > 0.5 && trust(name).canaryFails === 0));
   check("every honest node met a seeded claim and refused it", m.canaries.refused >= 3);
   check("the rejections are in the log: 2 bad signatures (the forged request and the altered result), 1 replay, 1 unenrolled, 1 unregistered, 1 late result",
     m.requestsRejected.bad_signature === 2 && m.requestsRejected.replay === 1 && m.requestsRejected.not_enrolled === 1 && m.requestsRejected.unregistered === 1 && m.results.rejected.lease_expired === 1);
   check("every accepted result still carries a node signature that verifies", status.result_signatures.problems.length === 0 && status.result_signatures.signed === m.results.accepted && status.result_signatures.unsigned === 0);
-  check("metrics from the log alone agree with the database", m.claims.byStatus.verified === status.claims.verified && JSON.stringify(m.parts.map((p: any) => [p.done, p.total])) === "[[5,7],[2,5]]");
+  check("metrics from the log alone agree with the database", m.claims.byStatus.verified === status.claims.verified && JSON.stringify(m.parts.map((p: any) => [p.done, p.total])) === "[[5,13],[2,5]]");
   {
     const db = dbA();
     const marker = "private working note";
@@ -285,17 +307,36 @@ try {
   const exported = JSON.parse(exportRun.out);
   say(`  manifest ${exported.manifestId} signed by ${exported.hub}`);
   say(`  counts ${JSON.stringify(exported.counts)}; files ${exported.files.join(", ")}`);
-  check("export wrote 5 claims, 2 sources, 1 link and 10 receipts", exportRun.code === 0 && JSON.stringify(exported.counts) === '{"claims":5,"sources":2,"links":1,"receipts":10}');
+  check("export wrote 5 claims, 2 sources, 1 link, 10 receipts and 10 signed reviews", exportRun.code === 0 && JSON.stringify(exported.counts) === '{"claims":5,"sources":2,"links":1,"receipts":10,"reviews":10}');
   const served = await (await fetch(`${hubA.url}/v1/commons/manifest.json`)).text();
   check("Hub A serves the bundle it signed", served === readFileSync(join(hubA.data, "commons", "manifest.json"), "utf8") && JSON.parse(served).signer === hubA.id);
   // From here on the bundle is only a folder of files, copied away from Hub A.
   const bundle = join(tmp, "carried", "bundle");
   cpSync(join(hubA.data, "commons"), bundle, { recursive: true });
   cpSync(join(ROOT, "tools/verify-bundle.mjs"), join(tmp, "carried", "verify-bundle.mjs"));
-  const bare = await run([join(tmp, "carried", "verify-bundle.mjs"), bundle, "--hub", hubA.id], join(tmp, "carried"));
+  check("the bundle links to its sources and carries no copy of them", !existsSync(join(bundle, "snapshots")));
+  const linked = await run([join(tmp, "carried", "verify-bundle.mjs"), bundle, "--hub", hubA.id], join(tmp, "carried"));
+  check("without the source texts the verifier says that no quote was checked", linked.code === 0 && linked.out.includes("VERIFIED IN PART") && linked.out.includes("the quotes of 5 of 5 claims"));
+  cpSync(sources, join(tmp, "carried", "sources"), { recursive: true });
+  const bare = await run([join(tmp, "carried", "verify-bundle.mjs"), bundle, "--hub", hubA.id, "--texts", "sources"], join(tmp, "carried"));
   show(bare.out);
-  check("the standalone verifier (no engine code, run from a folder holding only the bundle) verifies it", bare.code === 0 && bare.out.includes("VERIFIED") && bare.out.includes("receipts re-run and agreeing: 10"));
+  check("the standalone verifier (no engine code, run from a folder holding only the bundle and the source texts) verifies it", bare.code === 0 && bare.out.includes("VERIFIED: ") && bare.out.includes("receipts re-run and agreeing: 10") && bare.out.includes("from different person ids: 5") && !bare.out.includes("WARNING"));
   show(readFileSync(join(bundle, "VIEW.md"), "utf8").split("\n").slice(9, 15).join("\n"), 230);
+
+  section("11b. The operator suspends the lazy node's person while the hub runs");
+  {
+    const reason = "Acceptance check: a made-up case.";
+    const suspend = (name: string) => admin("suspend", "--data", hubA.data, "--person", person(name), "--by", "p-90", "--ground", "dodging-checks", "--reason", reason);
+    const done = JSON.parse((await suspend("lazy")).out);
+    say(`  suspend ${person("lazy")} -> ${JSON.stringify(done.status)}, votes dropped ${done.votes_dropped}, claims reopened ${done.reopened.length}`);
+    const lazy = new HubClient(hubA.url, hubA.id, keys.lazy!);
+    const refused = await lazy.leaseNext();
+    say(`  its next signed request -> HTTP ${refused.status} ${refused.body.error}: ${JSON.stringify((refused.body.why as { reason: string }).reason)}`);
+    check("the running hub refuses the suspended person's key at once and says why", refused.status === 403 && refused.body.error === "suspended");
+    const { decisions } = (await getSigned(`${hubA.url}/v1/decisions`)).body as { decisions: { object: string; after: string }[] };
+    check("the decision and its reason are public", decisions.length === 1 && decisions[0]!.object === `person:${person("lazy")}` && decisions[0]!.after.includes(reason));
+    check("no claim rested on that person, so none reopened", done.reopened.length === 0);
+  }
 
   // ---------------------------------------------------------------- 12
   section("12. Hub A is stopped; Hub B imports from the files alone");
@@ -309,7 +350,7 @@ try {
   }
   say(`  Hub A (pid ${hubA.child.pid}) exited; ${hubA.url} reachable: ${reachable}`);
   check("Hub A is not running", !reachable && hubA.child.exitCode !== null);
-  const importRun = await admin("import", "--data", hubB.data, "--cause", "garden-guide", "--bundle", bundle, "--expect-hub", hubA.id);
+  const importRun = await admin("import", "--data", hubB.data, "--cause", "garden-guide", "--bundle", bundle, "--expect-hub", hubA.id, "--sources", sources);
   const imported = JSON.parse(importRun.out);
   say(`  import -> ok ${imported.ok}, imported ${imported.imported.length}, skipped ${imported.skipped.length}, links ${imported.links}, from hub ${imported.hub}`);
   check("Hub B verified the signature, every hash and every receipt, and imported 5 claims and 1 link", importRun.code === 0 && imported.ok && imported.imported.length === 5 && imported.skipped.length === 0 && imported.links === 1);
@@ -323,12 +364,7 @@ try {
   section("13. Tampered bundles offered to Hub B");
   const forge: Record<string, (dir: string) => void> = {
     "a claim's quote altered": (dir) => writeFileSync(join(dir, "claims.jsonl"), readFileSync(join(dir, "claims.jsonl"), "utf8").replace("date of birth", "date of death")),
-    "one byte of a snapshot changed": (dir) => {
-      const path = join(dir, "snapshots", readdirSync(join(dir, "snapshots"))[0]!);
-      const bytes = readFileSync(path);
-      bytes[1000]! ^= 0x01;
-      writeFileSync(path, bytes);
-    },
+    "a source's link changed": (dir) => writeFileSync(join(dir, "sources.jsonl"), readFileSync(join(dir, "sources.jsonl"), "utf8").replace("https://www.", "https://example.")),
     "claim altered, hashes fixed, manifest re-signed with another key": (dir) => {
       writeFileSync(join(dir, "claims.jsonl"), readFileSync(join(dir, "claims.jsonl"), "utf8").replace(/"proposition":"[^"]*"/, '"proposition":"Something the source never said."'));
       const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
@@ -356,6 +392,15 @@ try {
   say(`  Hub B: claims ${JSON.stringify(statusB.claims)}; refusals logged ${statusB.metrics.ops["bundle.refuse"]}; log ok ${statusB.log.ok} (${statusB.log.events} events)`);
   check("Hub B still holds exactly the 5 good claims, logged all 4 refusals, and its own log verifies", statusB.claims.imported === 5 && Object.keys(statusB.claims).length === 1 && statusB.metrics.ops["bundle.refuse"] === 4 && statusB.log.ok);
   check("hubs never called each other: Hub B's only knowledge of Hub A is the bundle's signer", statusB.causes[0].sources.filter((s: any) => s.origin_hub === hubA.id).length === 2);
+
+  section("14. Suspending someone whose reviews counted");
+  {
+    const honest = JSON.parse((await admin("suspend", "--data", hubA.data, "--person", person("honest-1"), "--by", "p-90", "--ground", "multiple-identities", "--reason", "Acceptance check: a made-up case.")).out);
+    say(`  suspend ${person("honest-1")} -> votes dropped ${honest.votes_dropped}, claims reopened ${honest.reopened.length}`);
+    const again = JSON.parse((await admin("export", "--data", hubA.data, "--cause", "kyc-privacy-us-federal", "--out", join(tmp, "after"))).out);
+    say(`  export afterwards -> ${JSON.stringify(again.counts)}`);
+    check("every claim that needed their work or review reopened and is out of the next bundle", honest.reopened.length > 0 && again.counts.claims === 5 - honest.reopened.length);
+  }
 } catch (error) {
   failures++;
   say(`  FAIL  stopped early: ${(error as Error).stack ?? error}`);

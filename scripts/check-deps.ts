@@ -20,32 +20,35 @@ const MAY_IMPORT: Record<string, string[]> = {
   causes: ["charter", "evidence", "checks"], //                           L6 (types only)
   api: ["store", "charter", "queue", "evidence", "checks", "allocation", "protocol"], // L7
   surfaces: ["store", "evidence", "protocol"], //                         L8 (read-only)
-  node: ["protocol"], //                                                  outside: a worker
-  app: ["protocol", "store", "charter", "queue", "evidence", "checks", "allocation", "causes", "api", "surfaces", "node"], // composition root
+  origin: ["protocol"], //                                                outside: reading a source at its publisher
+  node: ["protocol", "origin"], //                                        outside: a worker
+  app: ["protocol", "store", "charter", "queue", "evidence", "checks", "allocation", "causes", "api", "surfaces", "node", "origin", "name.ts"], // composition root
   "queue.ts": ["store", "charter", "queue"], //                           the M1 entry point
   "name.ts": [],
 };
 
-// Built-in modules each layer may use. No layer may import a package.
+// Built-in modules each layer may use. No layer may import a package, except that reading a PDF takes one.
 const BUILTINS: Record<string, string[]> = {
   protocol: ["node:crypto"],
   store: ["bun:sqlite"],
   evidence: ["node:fs", "node:path"],
   api: ["node:fs", "node:path"],
   surfaces: ["node:fs", "node:path"],
+  origin: ["node:fs", "node:path", "unpdf"],
   node: ["node:fs", "node:crypto"],
   app: ["node:fs", "node:path", "bun:sqlite"],
   "queue.ts": ["bun:sqlite"],
 };
 
 /** Layers that must hold no domain knowledge. The term list lives here, not in the core. */
-const CORE = ["protocol", "store", "charter", "queue", "evidence", "checks", "allocation", "api", "surfaces", "node", "queue.ts", "name.ts"];
+const CORE = ["protocol", "store", "charter", "queue", "evidence", "checks", "allocation", "api", "surfaces", "origin", "node", "queue.ts", "name.ts"];
 const DOMAIN_TERMS: RegExp[] = [
   /kyc/i, /know your customer/i, /customer identification/i, /amendment/i, /constitution/i, /case[- ]law/i,
   /\bholdings?\b/i, /statut/i, /\bcourts?\b/i, /\blegal/i, /lawyer/i, /attorney/i, /precedent/i, /\bbank/i,
   /treasury/i, /\bcfr\b/i, /u\.s\.c/i, /patriot act/i, /\bmerits\b/i, /verdict/i, /plaintiff/i, /defendant/i,
   /privacy/i, /\blaws?\b/i, /judicial/i, /\bjudges?\b/i, /regulation/i, /legislat/i, /litigat/i, /\bbills?\b/i,
   /lawmaker/i, /third-party doctrine/i, /warrant/i,
+  /\bvendor/i, /\bcontracts?\b/i, /procure/i, /sole[- ]source/i, /\bbudget/i, /san diego/i,
 ];
 
 // Words that would mean a file is reaching for what a worker wrote beside its claims.
@@ -104,7 +107,7 @@ export function check(src: string): string[] {
       else if (layer === "causes" && !typeOnly) say(`imports core code (${to}); a cause may depend on core interfaces only (import type)`);
     }
     if (layer === "protocol" && /\bfetch\(|\bBun\.|readFile|writeFile/.test(code)) say("does I/O; the protocol layer must not");
-    if (layer !== "node" && layer !== "app" && /\bfetch\(/.test(code)) say("makes an outbound request; a hub only answers");
+    if (layer !== "node" && layer !== "app" && layer !== "origin" && /\bfetch\(/.test(code)) say("makes an outbound request; a hub only answers");
     if ((layer === "checks" || layer === "allocation") && WORKER_PRIVATE.test(code)) {
       say(`mentions ${code.match(WORKER_PRIVATE)![0]}; ${layer} must not read what a worker wrote beside its claims`);
     }
@@ -138,9 +141,11 @@ const PROBES: { name: string; file: string; add: string; expect: string }[] = [
   { name: "a cause importing another cause", file: "causes/fixture/index.ts", add: 'import type {} from "../kyc/index.ts";', expect: "imports another cause" },
   { name: "the protocol layer doing I/O", file: "protocol/hash.ts", add: 'import { readFileSync } from "node:fs";', expect: "imports node:fs" },
   { name: "a worker importing hub code", file: "node/client.ts", add: 'import { Hub } from "../api/index.ts";', expect: "imports api" },
+  { name: "a hub layer reading sources itself", file: "evidence/import.ts", add: 'import { sourceText } from "../origin/index.ts";', expect: "imports origin" },
   { name: "a hub layer calling out", file: "api/hub.ts", add: 'const call = () => fetch("http://127.0.0.1:1/");', expect: "a hub only answers" },
   { name: "a domain term in the core (KYC)", file: "queue/queue.ts", add: "// KYC tasks go first", expect: 'domain term "KYC"' },
   { name: "a domain term in the core (Fourth Amendment)", file: "evidence/evidence.ts", add: 'const topic = "Fourth Amendment";', expect: "domain term" },
+  { name: "a domain term in the core (vendor)", file: "protocol/table.ts", add: "// one total per vendor", expect: 'domain term "vendor"' },
   { name: "a runtime package dependency", file: "api/server.ts", add: 'import express from "express";', expect: "imports express" },
 ];
 

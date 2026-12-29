@@ -3,11 +3,12 @@
 // (itself computed from known-answer outcomes). Nothing here reads what a node
 // submitted, and nothing a node says can raise a weight.
 import type { Charter, TaskTemplate } from "../charter/index.ts";
-import { CANARY_PRIORITY, type Checks, REVIEW_PRIORITY_BONUS, REVIEW_TYPE } from "../checks/index.ts";
+import { CANARY_PRIORITY, type Checks, isReview, REVIEW_PRIORITY_BONUS, REVIEW_TYPE, type Standing } from "../checks/index.ts";
 import type { Evidence } from "../evidence/index.ts";
-import { NORMALIZER } from "../protocol/index.ts";
+import { contentId, NORMALIZER, PROPOSE_TASK, READING_REVIEW_TASK, SCREEN_TASK } from "../protocol/index.ts";
 import type { LeaseFilter, LeaseQueue, WorkPacket } from "../queue/index.ts";
 import type { Store } from "../store/index.ts";
+import type { Direction } from "./direction.ts";
 
 /** How many times the planner will issue the same template before leaving it to a human. */
 export const MAX_TASKS_PER_TEMPLATE = 3;
@@ -23,6 +24,10 @@ export class Allocator {
     private readonly queue: LeaseQueue,
     private readonly evidence: Evidence,
     private readonly checks: Checks,
+    private readonly standing: Standing,
+    /** How long a review waits for each person drawn for it before the next may take it too. 0: anyone may take it at once. */
+    private readonly reviewWaitMs: number,
+    private readonly direction: Direction,
   ) {}
 
   /**
@@ -34,18 +39,22 @@ export class Allocator {
   plan(causeId: number): number[] {
     return this.store.write(() => {
       const config = this.charter.config(causeId);
+      this.direction.advance(causeId);
+      const set = (config?.templates ?? []).map((template) => ({ template, partIds: template.parts.map((key) => this.charter.partId(causeId, key)!) }));
+      const grown = this.direction.templates(causeId).map((template) => ({ template, partIds: [template.partId] }));
       const made: number[] = [];
-      for (const template of config?.templates ?? []) {
-        const partIds = template.parts.map((key) => this.charter.partId(causeId, key)!);
+      for (const { template, partIds } of [...set, ...grown]) {
         if (partIds.every((id) => this.evidence.verifiedForPart(id).length > 0)) continue;
         const group = templateGroup(template.key);
         const tasks = this.store.db
           .query<{ state: string; type: string }, [number, string]>("SELECT state, type FROM tasks WHERE cause_id = ? AND replica_group = ?")
           .all(causeId, group);
         if (tasks.some((task) => ["open", "leased", "submitted", "parked"].includes(task.state))) continue;
-        if (tasks.filter((task) => task.type !== REVIEW_TYPE).length >= MAX_TASKS_PER_TEMPLATE) continue;
+        if (tasks.filter((task) => !isReview(task.type)).length >= MAX_TASKS_PER_TEMPLATE) continue;
         const source = this.evidence.sourceByKey(causeId, template.source);
         if (!source) continue; // not pinned here: nothing to work from
+        const premises = this.evidence.premises((template.restsOn ?? []).map((key) => this.charter.partId(causeId, config!.templates!.find((t) => t.key === key)!.parts[0]!)!));
+        if (!premises) continue; // what it builds on is not verified yet
         made.push(
           this.queue.createTask({
             causeId,
@@ -57,12 +66,13 @@ export class Allocator {
               instruction: template.instruction,
               role: "work",
               inputs: [{ snapshot: source.snapshot }],
-              params: { ...template.params, template: template.key, evidence_type: template.evidenceType, class: template.class, normalizer: NORMALIZER },
+              params: { ...template.params, template: template.key, evidence_type: template.evidenceType, class: template.class, normalizer: NORMALIZER, premises: premises.length > 0 ? premises.map((claim) => claim.body) : undefined },
             },
           }),
         );
       }
       this.applyLinks(causeId, config?.templates ?? []);
+      this.direction.link(causeId);
       this.reprioritize(causeId);
       return made;
     });
@@ -92,30 +102,81 @@ export class Allocator {
         Math.max(...parts.map((part) => part.weight)) * 100 +
         (gap ? GAP_WEIGHT : 0) +
         (cross ? CROSS_DELIVERABLE_BONUS : 0) +
-        (parts[0]!.type === REVIEW_TYPE ? REVIEW_PRIORITY_BONUS : 0);
+        (isReview(parts[0]!.type) || parts[0]!.type === SCREEN_TASK ? REVIEW_PRIORITY_BONUS : 0);
       this.queue.setPriority(taskId, weight);
     }
   }
 
   /**
    * The lease a node gets when it asks. The node never picks the task. A node
-   * whose trust is too low gets no review; a node due a seeded claim gets it
-   * first, looking like any other review.
+   * whose person may not review gets seeded claims only, which is how they earn
+   * it back; a person due a seeded claim gets it first, looking like any other
+   * review, and until they answer it no key of theirs gets a real one. Reviews of
+   * readings follow the same rule with planted readings, and are kept apart.
    */
   leaseNext(nodeId: string, filter: LeaseFilter = {}): WorkPacket | null {
     return this.store.write(() => {
       // Lapsed leases first, so that a seeded task a node let run out counts as unanswered.
       this.queue.expireStale();
       const causeIds = filter.causeIds ?? this.charter.causes().map((cause) => cause.id);
-      const wantsReview = !filter.types || filter.types.includes(REVIEW_TYPE);
-      const mayReview = this.checks.mayReview(nodeId);
+      const wants = (type: string) => (!filter.types || filter.types.includes(type)) && !filter.excludeTypes?.includes(type);
+      const person = this.store.personOf(nodeId);
+      const rights = this.checks.trust(person).review;
+      const seededOnly = new Set([...(rights.allowed ? [] : [REVIEW_TYPE]), ...(rights.readings ? [] : [READING_REVIEW_TASK, SCREEN_TASK])]);
       for (const causeId of causeIds) {
+        this.checks.escalate(causeId);
         this.plan(causeId);
-        if (wantsReview && mayReview) this.checks.seedCanaryIfDue(causeId, nodeId);
+        if (wants(REVIEW_TYPE) && this.checks.seedCanaryIfDue(causeId, person)) seededOnly.add(REVIEW_TYPE);
+        if (wants(READING_REVIEW_TASK) && this.checks.plantIfDue(causeId, person)) seededOnly.add(READING_REVIEW_TASK);
       }
-      const excludeTypes = [...(filter.excludeTypes ?? []), ...(mayReview ? [] : [REVIEW_TYPE])];
-      return this.queue.leaseNext(nodeId, { ...filter, causeIds, excludeTypes });
+      const next = () => this.queue.leaseNext(nodeId, { ...filter, causeIds, reservedOnly: [...seededOnly], excludeTasks: this.reviewsNotDrawnFor(person, causeIds) });
+      const packet = next();
+      if (packet || !rights.readings) return packet;
+      // Nothing else to do: a say in what comes next, or a chance to earn one.
+      const passed = this.checks.exam(person).passed;
+      if (!wants(passed ? PROPOSE_TASK : READING_REVIEW_TASK)) return null;
+      for (const causeId of causeIds) {
+        if (passed) this.direction.offer(causeId, person);
+        else this.checks.plantIfDue(causeId, person, true);
+      }
+      return next();
     });
+  }
+
+  /**
+   * Open reviews of real claims, and screenings, that this person may not take yet. Each
+   * draws its own order of the people who could do it, so that asking first does
+   * not get anyone a friend's claim. The order comes from the task's uid, which
+   * nobody sees until the review is handed out. The first in line may take it at
+   * once, and one more person after each wait, so nobody absent holds it up.
+   */
+  private reviewsNotDrawnFor(person: string, causeIds: number[]): number[] {
+    if (this.reviewWaitMs === 0) return [];
+    const now = this.store.clock();
+    const open = this.store.db
+      .query<{ id: number; uid: string; cause_id: number; replica_group: string; at: number }, []>(
+        `SELECT t.id, t.uid, t.cause_id, t.replica_group, e.at FROM tasks t JOIN events e ON e.op = 'task.create' AND e.object = 'task:' || t.uid
+         WHERE t.state = 'open' AND t.uid IN (SELECT task_uid FROM review_tasks WHERE kind = 'claim' UNION SELECT task_uid FROM screenings)`,
+      )
+      .all()
+      .filter((task) => causeIds.includes(task.cause_id));
+    if (open.length === 0) return [];
+    const people = this.store.db
+      .query<{ person: string }, []>("SELECT DISTINCT person FROM key_people")
+      .all()
+      .map((row) => row.person)
+      .filter((id) => this.standing.status(id).state === "active" && this.checks.mayReview(id));
+    const touched = this.store.db.query<{ person: string }, [number, string]>(
+      "SELECT DISTINCT l.person FROM leases l JOIN tasks s ON s.id = l.task_id WHERE s.cause_id = ? AND s.replica_group = ?",
+    );
+    return open
+      .filter((task) => {
+        const out = new Set(touched.all(task.cause_id, task.replica_group).map((row) => row.person));
+        const place = (id: string) => contentId(`${task.uid} ${id}`);
+        const line = people.filter((id) => !out.has(id)).sort((a, b) => (place(a) < place(b) ? -1 : 1));
+        return line.indexOf(person) > Math.floor((now - task.at) / this.reviewWaitMs);
+      })
+      .map((task) => task.id);
   }
 
   /** Parts done over parts total, per deliverable: a part is done once it has a verified claim. */

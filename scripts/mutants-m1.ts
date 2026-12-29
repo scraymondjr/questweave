@@ -31,7 +31,7 @@ const mutants: { name: string; file: string; from: string; to: string }[] = [
 async function testMutant({ file, from, to }: (typeof mutants)[number]): Promise<string | null> {
   const dir = mkdtempSync(join(tmpdir(), "queue-mutant-"));
   try {
-    for (const name of ["src", "scripts", "test", "snapshots", "tools", "package.json", "tsconfig.json"]) {
+    for (const name of ["src", "scripts", "test", "snapshots", "tools", "docs", "examples", "PROTOCOL.md", "package.json", "tsconfig.json"]) {
       cpSync(join(root, name), join(dir, name), { recursive: true });
     }
     symlinkSync(join(root, "node_modules"), join(dir, "node_modules"));
@@ -40,7 +40,8 @@ async function testMutant({ file, from, to }: (typeof mutants)[number]): Promise
       if (source.split(from).length !== 2) throw new Error(`mutation text must occur once: ${from}`);
       await Bun.write(join(dir, file), source.replace(from, () => to));
     }
-    const child = Bun.spawn([process.execPath, "test", "--bail"], { cwd: dir, stdout: "ignore", stderr: "pipe" });
+    // A long timeout, so that a slow machine is not mistaken for a caught mutant.
+    const child = Bun.spawn([process.execPath, "test", "--bail", "--timeout", "120000"], { cwd: dir, stdout: "ignore", stderr: "pipe" });
     const output = await new Response(child.stderr).text();
     if ((await child.exited) === 0) return null;
     const failed = output.match(/^\(fail\) .*$/m)?.[0];

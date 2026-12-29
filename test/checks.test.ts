@@ -2,10 +2,10 @@
 // through the hub's real request handler with signed envelopes. Uses the
 // non-legal fixture cause, so nothing here depends on the KYC plug-in.
 import { expect, test } from "bun:test";
-import { CANARY_PRIORITY, buildPacket, MIN_REVIEW_TRUST } from "../src/checks/index.ts";
-import { CHECK_QUOTE_OFFSET, CHECK_SNAPSHOT_HASH, CLAIM, type ClaimBody, objectId, PACKET, TRUST_OP, trustScore } from "../src/protocol/index.ts";
+import { CANARY_PRIORITY, buildPacket } from "../src/checks/index.ts";
+import { CHECK_QUOTE_OFFSET, CHECK_SNAPSHOT_HASH, CLAIM, type ClaimBody, MIN_REVIEW_TRUST, objectId, PACKET, reviewTrust, TRUST_OP, type TrustInput, workTrust } from "../src/protocol/index.ts";
 import { metricsFromLog } from "../src/surfaces/index.ts";
-import { drain, finished, ops, type TestNode, world, type World } from "./helpers.ts";
+import { drain, finished, ops, type TestNode, random, world, type World } from "./helpers.ts";
 
 const claimRows = (w: World) => w.engine.evidence.claims(w.causeId);
 const taskStates = (w: World) =>
@@ -72,9 +72,10 @@ test("a failed deterministic check lowers the proposer's trust; a pass raises it
   const leased = bad.lease(["note_fact"])!;
   bad.result(leased.lease.uid, { claims: [{ ...bad.claimFor(leased), quote: "something else entirely" }] });
   good.step(["note_fact"]);
-  expect(w.engine.checks.trust(bad.id).score).toBeCloseTo(1 / 3);
-  expect(w.engine.checks.trust(good.id).score).toBeCloseTo(2 / 3);
-  expect(w.engine.checks.trust(w.node("stranger").id).score).toBe(0.5);
+  expect(w.engine.checks.trust(bad.id).work.score).toBeCloseTo(1 / 3);
+  expect(w.engine.checks.trust(good.id).work.score).toBeCloseTo(2 / 3);
+  expect(w.engine.checks.trust(good.id).review.score).toBe(0.5); // work says nothing about reviewing
+  expect(w.engine.checks.trust(w.node("stranger").id).work.score).toBe(0.5);
 });
 
 test("a result with no claim, or with a claim that is not an object, rejects the task and is retried elsewhere", () => {
@@ -185,33 +186,73 @@ test("two blind reviews by nodes that did not do the work settle a class S claim
   expect(w.engine.allocator.progress(w.causeId)).toEqual([
     { deliverable: "guide", kind: "guide", done: 2, total: 2 },
     { deliverable: "notes-base", kind: "notes", done: 1, total: 2 },
+    { deliverable: "seed-sheet", kind: "guide", done: 0, total: 1 },
   ]);
   expect(w.engine.evidence.links(w.causeId)).toHaveLength(1);
   expect(w.engine.evidence.links(w.causeId)[0]).toMatchObject({ kind: "depends_on", to: sowing.uid });
 });
 
-test("reviewers who disagree leave the claim disputed, and a named human's audit settles it", () => {
+test("reviewers who disagree get one more reviewer, whose answer settles it; nobody else is asked", () => {
+  for (const [third, status] of [["supported", "verified"], ["not_supported", "rejected"]] as const) {
+    const w = world();
+    const [a, b, c, d, e] = [w.node("a"), w.node("b"), w.node("c"), w.node("d"), w.node("e")];
+    for (const node of [a, b, c, d, e]) node.register();
+    a.step(["note_fact"]);
+    const claim = claimRows(w)[0]!;
+    reviewAll(b, "supported");
+    expect(w.engine.store.db.query("SELECT 1 FROM review_tasks WHERE kind = 'claim'").all()).toHaveLength(2);
+    reviewAll(c, "not_supported");
+    expect(w.engine.evidence.claim(w.causeId, claim.uid)!.status).toBe("checked"); // still open
+    expect(w.engine.store.db.query("SELECT 1 FROM review_tasks WHERE kind = 'claim'").all()).toHaveLength(3);
+    for (const node of [a, b, c]) expect(node.lease(["review"])).toBeNull(); // the third is someone new
+    reviewAll(d, third);
+    expect(w.engine.evidence.claim(w.causeId, claim.uid)!.status).toBe(status);
+    reviewAll(e, "supported");
+    expect(ops(w, "review.record")).toHaveLength(3);
+  }
+});
+
+test("a tie-break that nobody can do goes to a human", () => {
+  const w = world();
+  const [a, b, c, ...rest] = ["a", "b", "c", "d", "e", "f"].map((name) => w.node(name)) as [TestNode, TestNode, TestNode, ...TestNode[]];
+  for (const node of [a, b, c, ...rest]) node.register();
+  a.step(["note_fact"]);
+  reviewAll(b, "supported");
+  reviewAll(c, "not_supported");
+  for (const node of rest) {
+    node.step(["review"]); // seeded
+    const leased = node.lease(["review"])!;
+    expect(node.call("lease/release", { lease: leased.lease.uid, reason: "I cannot tell" }).body.released).toBe(true);
+  }
+  b.lease();
+  expect(claimRows(w)[0]!.status).toBe("disputed");
+});
+
+/** Answers every review the node is offered: seeded ones rightly, real ones as told. */
+function reviewAll(node: TestNode, real: string) {
+  for (let leased = node.lease(["review"]); leased; leased = node.lease(["review"])) {
+    const isSeeded = (leased.review!.claim.terms ?? []).some((term) => ["submarine", "glacier"].includes(term));
+    node.result(leased.lease.uid, { answer: isSeeded ? "not_supported" : real });
+  }
+}
+
+test("a named human's audit settles a claim that reviewers are split on, and moves their review scores", () => {
   const w = world();
   const [a, b, c] = [w.node("a"), w.node("b"), w.node("c")];
   for (const node of [a, b, c]) node.register();
   a.step(["note_fact"]);
   const claim = claimRows(w)[0]!;
-  const answer = (node: TestNode, real: string) => {
-    for (let leased = node.lease(["review"]); leased; leased = node.lease(["review"])) {
-      const isSeeded = (leased.review!.claim.terms ?? []).some((term) => ["submarine", "glacier"].includes(term));
-      node.result(leased.lease.uid, { answer: isSeeded ? "not_supported" : real });
-    }
-  };
-  answer(b, "supported");
-  answer(c, "not_supported");
-  expect(w.engine.evidence.claim(w.causeId, claim.uid)!.status).toBe("disputed");
+  reviewAll(b, "supported");
+  reviewAll(c, "not_supported");
+  expect(taskStates(w)["review:open"]).toBe(1); // the tie-break, which nobody here may take
   const before = { b: w.engine.checks.trust(b.id), c: w.engine.checks.trust(c.id) };
   w.engine.checks.recordAudit({ causeId: w.causeId, claimUid: claim.uid, accept: true, by: "named-auditor" });
   expect(w.engine.evidence.claim(w.causeId, claim.uid)!.status).toBe("verified");
   expect(ops(w, "audit.outcome")[0]).toMatchObject({ actor: "named-auditor", object: `claim:${claim.uid}` });
+  expect(taskStates(w)["review:open"]).toBeUndefined(); // no longer needed
   // Trust moves with the human's answer: up for the reviewer who matched it, down for the one who did not.
-  expect(w.engine.checks.trust(b.id).score).toBeGreaterThan(before.b.score);
-  expect(w.engine.checks.trust(c.id).score).toBeLessThan(before.c.score);
+  expect(w.engine.checks.trust(b.id).review.score).toBeGreaterThan(before.b.review.score);
+  expect(w.engine.checks.trust(c.id).review.score).toBeLessThan(before.c.review.score);
 });
 
 test("unanimous refusal by reviewers rejects the claim", () => {
@@ -247,7 +288,7 @@ test("a seeded known-bad claim is mixed into review, first, and looks like any o
   const first = b.lease(["review"])!;
   const seeds = ops(w, "canary.seed");
   expect(seeds).toHaveLength(1);
-  expect(seeds[0]!.data).toMatchObject({ for_node: b.id, base_claim: real.uid, decoy: "submarine", expected: "not:supported", task: first.task.uid });
+  expect(seeds[0]!.data).toMatchObject({ for_person: b.id, base_claim: real.uid, decoy: "submarine", expected: "not:supported", task: first.task.uid });
   // Same quote and offsets as the real claim (so code checks pass); only what it asserts was swapped.
   const seeded = first.review!.claim;
   expect(seeded).toMatchObject({ quote: real.body.quote, start: real.body.start, end: real.body.end, snapshot: real.body.snapshot, terms: ["submarine"] });
@@ -267,34 +308,34 @@ test("a seeded known-bad claim is mixed into review, first, and looks like any o
   expect(second.task.spec.params).toMatchObject({ rubric: first.task.spec.params!.rubric });
 });
 
-test("a node that accepts a seeded claim is caught: trust drops and it gets no more reviews", () => {
+test("a node that accepts a seeded claim is caught: its review score drops and it gets no more real reviews", () => {
   const w = world();
   const [a, lazy, honest] = [w.node("a"), w.node("lazy"), w.node("honest")];
   for (const node of [a, lazy, honest]) node.register();
   a.step(["note_fact"]);
-  expect(w.engine.checks.trust(lazy.id).score).toBe(0.5);
+  expect(w.engine.checks.trust(lazy.id).review.score).toBe(0.5);
   const leased = lazy.lease(["review"])!;
   const reply = lazy.result(leased.lease.uid, { answer: "supported", reason: "looks fine" }).body;
   expect(reply).toMatchObject({ accepted: true, review: { recorded: true } }); // it is not told
   const outcome = ops(w, "canary.outcome")[0]!;
   expect(outcome.data).toMatchObject({ node: lazy.id, answer: "supported", fooled: true });
-  const trust = w.engine.checks.trust(lazy.id);
-  expect(trust).toMatchObject({ score: 1 / 6, canaryFails: 1 });
+  const trust = w.engine.checks.trust(lazy.id).review;
+  expect(trust).toMatchObject({ score: 1 / 6, canaryFails: 1, allowed: false, owed: 3 });
   expect(trust.score).toBeLessThan(MIN_REVIEW_TRUST);
   expect(w.engine.checks.mayReview(lazy.id)).toBe(false);
-  expect(lazy.lease(["review"])).toBeNull();
-  expect(lazy.lease()!.task.type).toBe("note_fact"); // asked for anything, it is still given no review
-  expect(taskStates(w)).toMatchObject({ "review:rejected": 1, "review:open": 2 });
+  // Asked for anything or for reviews, all it is offered to review is another seeded claim.
+  expect(lazy.lease(["review"])!.review!.claim.terms).toEqual(["submarine"]);
+  expect(taskStates(w)).toMatchObject({ "review:rejected": 1, "review:open": 2, "review:leased": 1 });
   // The honest node refuses its own seeded claim and goes on to real reviews.
   const step = honest.step(["review"])!;
   expect(step.answer).toBe("not_supported");
   expect(ops(w, "canary.outcome")[1]!.data).toMatchObject({ node: honest.id, fooled: false });
-  expect(w.engine.checks.trust(honest.id).score).toBeCloseTo(2 / 3);
+  expect(w.engine.checks.trust(honest.id).review.score).toBeCloseTo(2 / 3);
   expect(honest.step(["review"])!.answer).toBe("supported");
 });
 
-test("every third review a node is given is seeded, while real reviews are waiting", () => {
-  const w = world();
+test("a node's first review is seeded, then every third on average but not by count, while real reviews are waiting", () => {
+  const w = world(undefined, { draw: random().draw });
   const [a, b] = [w.node("a"), w.node("b")];
   a.register();
   b.register();
@@ -303,19 +344,25 @@ test("every third review a node is given is seeded, while real reviews are waiti
   const base = a.claimFor(leased);
   a.result(leased.lease.uid, { claims: [base] });
   const part = [w.loaded.cause.parts["notes/tomato"]!];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 60; i++) {
     const made = w.engine.evidence.proposeClaim({ causeId: w.causeId, body: { ...base, proposition: `variant ${i}` }, nodeId: a.id, resultUid: `r${i}`, partIds: part });
     if (!made.ok) throw new Error(made.reason);
     w.engine.checks.runChecks(w.causeId, made.uid);
     w.engine.checks.openReviews(w.causeId, made.uid, `variant:${i}`);
   }
   const kinds: string[] = [];
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 80; i++) {
     const got = b.lease(["review"])!;
     kinds.push(got.review!.claim.terms![0] === "six weeks" ? "real" : "seeded");
     b.result(got.lease.uid, { answer: kinds.at(-1) === "real" ? "supported" : "not_supported" });
   }
-  expect(kinds).toEqual(["seeded", "real", "real", "seeded", "real", "real", "seeded"]);
+  expect(kinds[0]).toBe("seeded");
+  const runs = kinds.join(" ").split("seeded").slice(1, -1).map((run) => run.split("real").length - 1);
+  expect(Math.max(...runs)).toBeLessThanOrEqual(4);
+  expect(new Set(runs).size).toBeGreaterThan(2);
+  const seeded = kinds.filter((kind) => kind === "seeded").length;
+  expect(seeded).toBeGreaterThan(80 / 5);
+  expect(seeded).toBeLessThan(80 / 2);
 });
 
 test("a node that leaves its seeded task unanswered gets a fresh one, not a pass", () => {
@@ -347,9 +394,9 @@ test("trust comes only from canaries, deterministic checks and audits, and is re
   // Recompute every node's score from the event log alone and compare with what the hub uses.
   const fromLog = metricsFromLog(w.engine.store.events()).trust;
   for (const node of w.nodes) {
-    const own = inputs.filter((event) => event.object === `node:${node.id}`).map((event) => event.data as { kind: "check"; good: boolean });
-    expect(w.engine.checks.trust(node.id).score).toBe(trustScore(own).score);
-    expect(fromLog[node.id]!.score).toBe(trustScore(own).score);
+    const own = inputs.filter((event) => event.object === `person:${node.id}`).map((event) => event.data as unknown as TrustInput);
+    expect(w.engine.checks.trust(node.id)).toEqual({ work: workTrust(own), review: reviewTrust(own) });
+    expect(fromLog[node.id]!).toEqual({ work: workTrust(own), review: reviewTrust(own) });
   }
 });
 

@@ -49,6 +49,38 @@
           "outcome": "HTTP 403"
         }
       ]
+    },
+    {
+      "key": "carpenter-585-us-296",
+      "pinned_from": "https://www.supremecourt.gov/opinions/17pdf/16-402_h315.pdf",
+      "tried": [
+        {
+          "url": "https://tile.loc.gov/storage-services/service/ll/usrep/usrep585/usrep585296/usrep585296.pdf",
+          "at": "2026-12-25T17:44:28.224Z",
+          "outcome": "HTTP 404"
+        }
+      ]
+    },
+    {
+      "key": "loc-rights-page",
+      "pinned_from": null,
+      "tried": [
+        {
+          "url": "https://www.loc.gov/collections/united-states-reports/about-this-collection/rights-and-access/",
+          "at": "2026-12-25T17:15:17Z",
+          "outcome": "HTTP 403, a bot check; not pressed. The rights statement was read from the item records instead."
+        }
+      ]
+    }
+  ],
+  "text_gaps": [
+    {
+      "key": "shultz-416-us-21",
+      "problem": "Scanned pages; the machine-read text is not safe to quote. No official copy with a cleaner text layer was found."
+    },
+    {
+      "key": "carpenter-585-us-296",
+      "problem": "The pinned text is the slip opinion. The final print, 585 U.S. 296-406, has a text layer that drops letters, so it is not pinned."
     }
   ]
 }

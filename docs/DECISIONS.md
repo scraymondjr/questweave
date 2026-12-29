@@ -82,9 +82,9 @@ Built from [BRIEF-DECENTRALIZED.md](BRIEF-DECENTRALIZED.md). The result is descr
 - **Only the five Rule Map rows have task templates.** The chapter's two questions are parts with no template: nothing in this build can produce an answer to them, by design.
 - **The Rule Map tasks are class S with a mechanical rubric** (`terms-in-quote@1`: does the quoted passage contain the named terms). The proposition a worker submits is "the passage mentions X", never a reading of what the rule means. Scripted workers can do that honestly; anything more would need judgment this build must not fake.
 - **Evidence labels are opaque strings to the core.** The cause lists the allowed ones; `rule_text` was added for quoting a rule or statute itself. The `legal_status` and `merits_strength` label sets are declared by the cause and used by nothing.
-- **Rights status per source**: `public_domain` for U.S. government text (eCFR, U.S. Code, a federal court's own PDF); `quote_only` for opinions fetched from Cornell LII, whose pages add their own formatting and notices. Only `public_domain` and `open_license` text is shipped in a bundle.
-- **HTML is reduced to text by `html-text-v1`** (drop script/style, line breaks in markup become spaces, block tags become line breaks, entities decoded) and the verifier re-runs it. **The one PDF uses `pdftotext -layout`**; the tool version is recorded and the verifier checks hashes only.
-- **eCFR is fetched from its public renderer endpoint**, because the ordinary page returned an access-request page to a script. The attempt is in `gaps.json`. Justia and CourtListener returned 403 and were not pressed; LII was used.
+- **Rights status per source**: `public_domain` for U.S. government text (eCFR, U.S. Code, federal court opinions from official sites). Only `public_domain` and `open_license` text is shipped in a bundle. The four Supreme Court opinions were `quote_only` copies from Cornell LII at first; see "Official opinion copies".
+- **HTML is reduced to text by `html-text-v1`** (drop script/style, line breaks in markup become spaces, block tags become line breaks, entities decoded) and the verifier re-runs it. **PDFs use `pdftotext -layout`**; the tool version is recorded and the verifier checks hashes only.
+- **eCFR is fetched from its public renderer endpoint**, because the ordinary page returned an access-request page to a script. The attempt is in `gaps.json`. Justia and CourtListener returned 403 and were not pressed.
 - **A source is pinned only if its text contains an identity marker** chosen per source (a citation or caption), so a block page cannot be pinned by mistake.
 - **Re-proposing an identical claim is a duplicate, not a second claim.**
 
@@ -101,9 +101,142 @@ Built from [BRIEF-DECENTRALIZED.md](BRIEF-DECENTRALIZED.md). The result is descr
 - **Enrolment is an optional allow-list file of key ids.** Without it any key may register. Sign-up flows are out of scope.
 - **A validly signed result for a dead lease gets HTTP 200 with `accepted: false`**, as the queue has always answered; only envelope-level faults get 4xx.
 - **Read endpoints are unsigned requests**; their replies are signed, except snapshot text and bundle files, which are raw bytes checked by hash.
-- **The hub serves any pinned snapshot's text locally, whatever its rights status**, because a worker cannot check a quote without it. Publishing is the bundle's job, and the bundle applies the rights rule.
+- **The hub serves any pinned snapshot's text locally, whatever its rights status**, because a worker cannot check a quote without it. *Replaced 2026-12-28: see "Links instead of copies".*
 - **The bundle carries a log checkpoint, not the log.** The log holds node activity that is not part of the commons.
 - **Only `verified` claims are exported.** On import they become `imported`, keep their id, and record the origin hub; they do not count toward the importing hub's parts.
 - **The importer must be told which hub key to expect.** A bundle that is perfectly self-consistent but signed by someone else is refused.
 - **`tools/verify-bundle.mjs` duplicates about 150 lines of protocol code on purpose**, so it runs with the engine deleted.
 - **A refused import is logged** (`bundle.refuse`) and stores nothing.
+
+## First `sd-budget` slice
+
+- **Totals are an optional `table` field on a claim plus one checker, `table_sum@1`**, not a new object type or bundle version. Claims without the field keep their ids. An older verifier meets an unknown field or checker and refuses.
+- **The checker fixes the proposition's wording.** Otherwise a claim could carry a right total and say something else in the text people read.
+- **Both bundle verifiers now require a receipt from every checker that applies to a claim.** Before, one passing receipt was enough, so an exporter could have left out the failing one.
+- **A repeated key is refused, not summed or merged.** A total cited by key cannot show whether a repeated row was meant to count once or twice. The pinned table has none.
+- **A claim must answer the table question its task asked.** A narrower filter gives a true total that would wrongly fill the part.
+- **One part and one task per vendor.** A missing vendor shows as an open part, and the ledger refuses to print unless vendor rows plus rows left out equal every row with the prefix.
+- **The prefix used is `SS`, not `SS-`.** The table writes it as `SS 4584`, `SS4584` and `SS-4192`; only 6 of 213 rows have the hyphen. The City's dictionary does not define it, so the Quest does not either.
+- **Vendors that may be individuals are found by absence**: a name with no word marking an organization is left out and only counted. Such names are in no config, claim or ledger. They are still in the City's table, which the repository and the bundle carry whole.
+- **The CSV files are `open_license`**: the dataset page links ODC PDDL as the license. The portal's Terms of Use also apply to users (no warranty; indemnity to the City).
+
+## Official opinion copies
+
+- **The four Supreme Court opinions now come from official sites.** The Cornell LII pages are gone from the tree but stay in git history, which was not rewritten.
+- **The source with the best text was chosen for each case**, by comparing two official scans word by word, with the old LII text as referee. Counts are certain to possible misreads; punctuation was not counted.
+
+| Case | Pinned from | Misreads | Quote from the text file? |
+|---|---|---|---|
+| Shultz | govinfo scan, 5.9 MB | 41 to 84 in about 24,900 words (Library of Congress: 159 or more) | No, only from the page images |
+| Miller | Library of Congress scan, 0.7 MB | 4 to 15 in about 6,700 (govinfo: 12 to 23) | Yes, checked against the page image |
+| Skinner | Library of Congress scan, 1.7 MB | 14 to 35 in about 18,700 (govinfo: 22 to 43) | Yes, checked against the page image |
+| Carpenter | supremecourt.gov slip opinion, 0.5 MB | digital text, not a scan | Yes, but check wording against the final print |
+
+- **Shultz is pinned but marked not safe to quote** in its title, so the warning travels into bundles. Its misreads include figures and ordinary words. Nothing in the engine blocks such a quote; a test only checks that no task template uses that source.
+- **Carpenter is the slip opinion, not the final print.** The final print's text layer drops letters all through ("identifed"). The slip has its own page numbers, and a few words differ from 585 U.S. 296.
+- **No text was corrected.** Misreads, hyphens at line ends, running headers and, in Carpenter, odd dash characters are kept as extracted.
+- **Rights: `public_domain`, from 17 U.S.C. 105** as [govinfo states it](https://www.govinfo.gov/about/policies). The Library of Congress item records add "no known restrictions on use or reproduction". Its collection rights page answered with a bot check and was not read. No rights statement was found on the Supreme Court page that lists the U.S. Reports.
+- **The files hold more than the opinions**: the syllabus, written by the Reporter of Decisions and "no part of the opinion of the Court", and lists of counsel. No private publisher's headnotes were found. A claim must not quote the syllabus as the Court's words.
+
+## Swarm safety
+
+Where this section and an earlier one disagree, this one is newer. Database schema 3 and `commons-bundle-v2`; older files are refused, as before.
+
+### People and keys
+- **Independence is decided by person.** The allow-list maps person to keys. The sibling rule, seeded claims, scores, pause and suspension all go by person; only the one-lease-at-a-time cap stays per key, so someone may run several machines.
+- **A person id is `p-` and a number.** Ids are published, and a format that cannot hold a name is safer than a rule against names. The same form is required of whoever takes a decision about a person.
+- **A key belongs to one person for good.** A list that moves a key is an error at start; otherwise a person's history could be shed by relisting.
+- **No readable allow-list, no hub.** Open registration needs `--dev-open-registration`, counts each key as its own person and warns in the start-up output, the hub's description and any bundle check. Naming both options is refused.
+- **Enrolment is asked on every request**, not only at registration, so taking a key off the list works after a restart.
+
+### Review rights and the way back
+- **Work and review are scored apart.** Before, three correct quotes lifted a score from 0.167 to 0.444, over the 0.4 cutoff.
+- **The exact rule**: review rights need (1) a review score `(1 + good) / (2 + good + bad)` of at least 0.4, a failed seeded claim weighing 4, and (2) after a failed seeded claim, three reviews found right since. A review is found right by a seeded claim refused or by a human audit that agrees with it. After one failure that is three; after two failures in a row, five.
+- **A good record does not excuse a failed seeded claim.** That is what condition 2 is for: with 20 passes behind it, one failure leaves the score at 0.81.
+- **The way back is seeded claims only.** Someone without review rights is offered seeded claims and never a real review. They are not told.
+- **A failed seeded claim drops the person's votes on claims still open**, `checked` or `disputed`. Settled claims stand until an operator pauses or suspends.
+
+### Split votes
+- **A split asks one more person.** Of three votes, two settle it. The claim goes to a human (`disputed`) if votes are still short of the needed number on one side, or if a review is given back or lapses until the queue parks it.
+
+### Pause, suspend, appeal
+- **Only an operator's command pauses or suspends**, and it must name a ground from a fixed list. Being wrong is not on the list for suspension.
+- **Decisions are events in the hash-chained log**, published at `/v1/decisions`. They carry the decider's id, not a personal signature.
+- **Reopening a suspended person's own class S claims sets aside every review of them**, including honest ones, since arranged reviews cannot be told apart. Class D claims rest on code, so the code is run again.
+- **Reopening for a suspended or paused reviewer drops only their vote.** If enough others remain, nothing reopens. Claims their vote helped to reject are looked at again too.
+- **Human audits outlast suspensions.**
+- **An open appeal can be decided only by someone other than the suspender and the person.** The engine compares ids; it cannot know who is really uninvolved.
+
+### Signed reviews in the bundle
+- **Reviewers sign a separate short statement** (`ClaimReview`). Publishing the signed result itself would have published the reviewer's notes and lease with it.
+- **The reviewer's reason is not published**, since it is free text by a stranger.
+- **Fewer than two reviewers is refused** by the charter loader and by both verifiers, whatever a manifest says.
+- **A claim accepted by a human without two accepting reviews is withheld from export.** A stranger could not check it. The export lists what it withheld.
+- **What an outsider cannot verify is printed by the verifier each time**: that two ids are two humans, that keys belong to whom the hub says, and that reviewers did more than answer.
+
+### Rulebook
+- **[PROTOCOL.md](../PROTOCOL.md) is versioned by number and hashed whole.** The hub's signed description gives both; a worker reports the ones it follows.
+- **A worker does not work for a hub whose rulebook differs from its own copy.** Its owner has to read the new one first; otherwise a hub could change a node's rules.
+- **It is not signed by an owner key**, because there is none. Creating one is the owner's decision.
+
+## Readings
+[DESIGN-CLAIMS.md](DESIGN-CLAIMS.md), steps 1 to 3. Database schema 4, `commons-bundle-v3`, `model-command-v2` and rulebook version 2; older ones are refused.
+
+### The claim
+- **A reading is an `EvidenceClaim` with a `reading` field**, as a total is one with `table`. Existing claim ids do not change. Its first quote is also the claim's own quote, so every rule about quotes still holds.
+- **"Not answered" has one fixed wording and still needs a quote**, so a reviewer has something to look at.
+- **One reading per task.** Several would each cost other people two reviews.
+- **The term tasks for the KYC Rule Map stay**, and the five reading questions fill five new parts. Reusing the old parts would have marked them done by a quote.
+- **"Which provision directs that regulations be prescribed"** is asked of 31 U.S.C. 5318. The pinned text of 31 CFR 1020.220 does not name its own authority, and neither text says that the one rests on the other. So the reading does not say so either.
+
+### The section
+- **Each source lists the exact beginnings of the lines that start a section**, in its manifest. It is data and not a pattern, so any verifier can apply it and none can be made to hang.
+
+| Source | Section |
+|---|---|
+| 31 CFR 1020.220 | All of § 1020.220, 12 KB. Its exceptions and definitions sit far from the rules they limit |
+| 31 U.S.C. 5318 | One subsection, by its full heading; "(i)" alone also numbers clauses. The notes after the text are apart |
+| 12 U.S.C. ch. 35 | One numbered section |
+| Court opinions, City table | No rule yet: the wide window |
+
+- **The window is 4,000 bytes on each side**, ten times what term claims get, widened to whole lines.
+- **Quotes from several sections show everything between them.** Leaving out the middle could hide a limit.
+
+### The review
+- **Code works out the overall answer.** Reviewers are never asked for one, so it cannot differ from their four.
+- **A fault outweighs `cannot_tell`.** One found fault, with its words, refuses, even if another question was left open.
+- **Words are looked for where they must come from**: a limit in the section, an addition in the reading. This shows that they are there, not that they prove the point.
+- **After three `cannot_tell` a person is asked**, so a hard passage does not use up every reviewer.
+- **The section is part of what a reviewer signs.** Both verifiers reject a review of anything less.
+
+### Planted readings
+- **They are never made by the engine.** A person writes or confirms each one; the hub refuses the rest and says which.
+- **Two before any real one, a good and a false.** A fixed answer fails one of the two.
+- **Failing one takes away all review rights**, not only those for readings, and seeded term claims do not win them back.
+- **Three wrong among the last ten ends it for that person on that hub.** Each answer uses one up, so one person could otherwise use up the set.
+- **`cannot_tell` on a planted reading costs nothing but does not count as passed.** Otherwise it would be a way round them.
+- **With none loaded, readings wait** and are settled later, once some are.
+- **Counts are published only in a bundle**, never live, where a reviewer could watch them change after an answer.
+
+### Other
+- **`not_safe_to_quote` holds for the text, in every cause of a hub.** A misread text is misread wherever it is used. A template that names such a source stops the hub.
+- **The race test runs further rounds on a loaded machine**, up to ten times as many, until it has the same number of real overlaps as before. Every extra round is checked in full.
+
+## Launch with three live Quests (2026-12-28)
+- **QuestWeave is the project; CitizenDOGE and KYC are Quest lines on it** (owner). Every problem the swarm works on is called a Quest.
+- **Many small causes.** Each Quest has its own charter, sources and bundle, so one can finish without the others. A hub works on several.
+- **Three live at once**, set by the owner. Places go round the Quest lines in turn. The order in a line is the list in the code; changing it is a reviewed change, not a vote.
+- **Quests are readings of sources**, not spending tables: what an auditor concluded can be quoted and checked, while spotting waste in raw data is a judgment nobody has been named to sign.
+- **Tests come from the source text.** Tests that a person has to write or confirm would have held up every new Quest.
+- **Sign-up reads public issues and nothing else.** No accounts, passwords or e-mail addresses to keep. The cost: whoever signs up shows publicly which key is theirs.
+- **The San Diego slice was taken out.** Its pinned table names private people.
+- **Findings are published when a Quest finishes.** Earlier would give away tests made from verified findings.
+
+## Links instead of copies (2026-12-28)
+- **Sources are not duplicated** (owner). The repository, the hub and the bundles give a link and fingerprints; whoever needs the text reads it at its publisher.
+- **Two GAO reports are the exception.** gao.gov refuses automated readers, and the reports are in the public domain.
+- **The hub keeps a private working copy** of a text in its database, because it checks every quote. It hands none out.
+- **Only the text has to match, not the bytes.** Three of the publishers send different markup on every visit; the text is the same.
+- **One runtime package, `unpdf` (pdf.js), pinned.** `pdftotext` had to be installed by hand and is not the same everywhere, and nodes now read PDFs themselves. The five PDF texts were pinned again with it; their lines differ slightly.
+- **The regulation is linked as in force on a date**, so that an amendment does not break the link.
+- **Preserving sources is left for later**, on the [roadmap](ROADMAP.md#later-ideas).

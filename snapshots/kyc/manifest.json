@@ -2,17 +2,20 @@
   "snapshots": [
     {
       "key": "cfr-31-1020-220",
-      "title": "31 CFR 1020.220 (eCFR, current version at retrieval)",
-      "url": "https://www.ecfr.gov/api/renderer/v1/content/enhanced/current/title-31?part=1020&section=1020.220",
-      "retrieved_at": "2026-12-25T04:19:16.777Z",
-      "raw_sha256": "sha256:fb0b5686bd1b0ea721db3ecb6bb2e75f8179df93e21ea9a4bb3a49c2e080c95c",
+      "title": "31 CFR 1020.220 (eCFR, as in force on 2026-12-23)",
+      "url": "https://www.ecfr.gov/api/renderer/v1/content/enhanced/2026-12-23/title-31?part=1020&section=1020.220",
+      "retrieved_at": "2026-12-29T02:58:38.857Z",
+      "raw_sha256": "sha256:17960b327c5fb0396c041bb0152ad045224ac24e80301f61649b6e18ab585915",
       "text_sha256": "sha256:353051517ab659d3b746dd7b33978e29d012aacf9cb52399b4fe61dbe4e6a46f",
       "extraction": "html-text-v1",
       "normalizer": "text-v1",
       "rights_status": "public_domain",
+      "section_starts": [
+        "§ 1020.220 "
+      ],
       "raw_file": "raw/cfr-31-1020-220.html",
       "text_file": "text/cfr-31-1020-220.txt",
-      "note": "eCFR renderer API: the section as an HTML fragment."
+      "note": "eCFR renderer API: the section as an HTML fragment, as in force on 2026-12-23, so that an amendment does not change what the link shows."
     },
     {
       "key": "usc-31-5318",
@@ -24,64 +27,86 @@
       "extraction": "html-text-v1",
       "normalizer": "text-v1",
       "rights_status": "public_domain",
+      "section_starts": [
+        "(a) General Powers of Secretary.",
+        "(b) Limitations on Summons Power.",
+        "(c) Administrative Aspects of Summons.",
+        "(d) Service of Summons.",
+        "(e) Contumacy or Refusal.",
+        "(f) Written and Signed Statement Required.",
+        "(g) Reporting of Suspicious Transactions.",
+        "(h) Anti-Money Laundering Programs.",
+        "(i) Due Diligence for United States Private Banking and Correspondent Bank Accounts Involving Foreign Persons.",
+        "(j) Prohibition on United States Correspondent Accounts With Foreign Shell Banks.",
+        "(k) Bank Records Related to Anti-Money Laundering Programs.",
+        "(l) Identification and Verification of Accountholders.",
+        "(m) Applicability of Rules.",
+        "(n) Reporting of Certain Cross-Border Transmittals of Funds.",
+        "(o) Testing.",
+        "(p) Sharing of Compliance Resources.",
+        "(q) Interagency Coordination and Consultation.",
+        "(Pub. L. 97",
+        "Editorial Notes"
+      ],
       "raw_file": "raw/usc-31-5318.html",
       "text_file": "text/usc-31-5318.txt"
     },
     {
       "key": "shultz-416-us-21",
-      "title": "California Bankers Ass'n v. Shultz, 416 U.S. 21 (1974)",
-      "url": "https://www.law.cornell.edu/supremecourt/text/416/21",
-      "retrieved_at": "2026-12-25T04:19:17.039Z",
-      "raw_sha256": "sha256:b6f3aeb49b5aa58b683c5906c51e715cba57a17c502d3e10202c60f4e8208e63",
-      "text_sha256": "sha256:9387112f843e00ecf2cbb9c6d88b46a26503f067f6415be279aaa5bfbd9608e0",
-      "extraction": "html-text-v1",
+      "title": "California Bankers Ass'n v. Shultz, 416 U.S. 21 (1974) (scan; machine-read text not safe to quote)",
+      "url": "https://www.govinfo.gov/content/pkg/USREPORTS-416/pdf/USREPORTS-416-21.pdf",
+      "retrieved_at": "2026-12-25T17:44:03.158Z",
+      "raw_sha256": "sha256:f7c1bc76e9353fca8337bf72d993e36c69edce32f6805d031f906ed0a33ffb4f",
+      "text_sha256": "sha256:cc89d79eb9a9ccab569b0a00d7279df1388935fd58ad9a1e7737433f04e46dc3",
+      "extraction": "pdfjs-text-v1",
       "normalizer": "text-v1",
-      "rights_status": "quote_only",
-      "raw_file": "raw/shultz-416-us-21.html",
+      "rights_status": "public_domain",
+      "not_safe_to_quote": true,
+      "raw_file": "raw/shultz-416-us-21.pdf",
       "text_file": "text/shultz-416-us-21.txt",
-      "note": "Page hosted by Cornell LII. The opinion text is a U.S. government work; the page also carries LII's own navigation and notes, so the snapshot is treated as quote-only."
+      "note": "U.S. Reports page scans, 416 U.S. 21-99, from govinfo. The file also has the Reporter of Decisions' syllabus, which is not part of the opinion, and lists of counsel; no private publisher's headnotes were found. Work of the U.S. Government, 17 U.S.C. 105 (https://www.govinfo.gov/about/policies). NOT SAFE TO QUOTE from the text file: about one misread word per page, some of them figures and ordinary words that change the meaning (\"crimp\" for \"crime\", \"810,000\" for \"$10,000\"). Quote only from the page images in the PDF. Text read from the PDF's text layer with pdf.js (unpdf 3.1.0), then tidied line by line; the verifier does not re-run this extraction."
     },
     {
       "key": "miller-425-us-435",
       "title": "United States v. Miller, 425 U.S. 435 (1976)",
-      "url": "https://www.law.cornell.edu/supremecourt/text/425/435",
-      "retrieved_at": "2026-12-25T04:19:17.226Z",
-      "raw_sha256": "sha256:2fd49a465564dffd3eefbab03cfa40490393078119e5662aa68b9a6f6d3e5e5b",
-      "text_sha256": "sha256:06cfb224af5b83da3476168284d797970d047a2b073ee13767a008b12d24a48f",
-      "extraction": "html-text-v1",
+      "url": "https://tile.loc.gov/storage-services/service/ll/usrep/usrep425/usrep425435/usrep425435.pdf",
+      "retrieved_at": "2026-12-25T17:44:15.424Z",
+      "raw_sha256": "sha256:a289c5a253e495d43fb911309fe041a58160d495fe397fb5eb802cc499f170e6",
+      "text_sha256": "sha256:c1772dceff994e9a7053d393aae436d63ff039c3ef85cc1e5c770cdeb55cc1e2",
+      "extraction": "pdfjs-text-v1",
       "normalizer": "text-v1",
-      "rights_status": "quote_only",
-      "raw_file": "raw/miller-425-us-435.html",
+      "rights_status": "public_domain",
+      "raw_file": "raw/miller-425-us-435.pdf",
       "text_file": "text/miller-425-us-435.txt",
-      "note": "Page hosted by Cornell LII. The opinion text is a U.S. government work; the page also carries LII's own navigation and notes, so the snapshot is treated as quote-only."
+      "note": "U.S. Reports page scans from the Library of Congress, whose item record says \"no known restrictions on use or reproduction\" (https://www.loc.gov/item/usrep425435/). The file also has the Reporter of Decisions' syllabus, which is not part of the opinion, and lists of counsel; no private publisher's headnotes were found. Work of the U.S. Government, 17 U.S.C. 105 (https://www.govinfo.gov/about/policies). Pages 435-456. The machine-read text is good enough to quote if the quote is checked against the page image: 4 to 15 misreads in about 6,700 words, such as \"coinmunications\" and lost footnote marks. Text read from the PDF's text layer with pdf.js (unpdf 3.1.0), then tidied line by line; the verifier does not re-run this extraction."
     },
     {
       "key": "skinner-489-us-602",
       "title": "Skinner v. Railway Labor Executives' Ass'n, 489 U.S. 602 (1989)",
-      "url": "https://www.law.cornell.edu/supremecourt/text/489/602",
-      "retrieved_at": "2026-12-25T04:19:40.622Z",
-      "raw_sha256": "sha256:30cb93b0853c7488de62f7c3d171fb97defb6ebd76ac97a4a2463dd843be103b",
-      "text_sha256": "sha256:1a240a2207dadf3cf1b1590d0f90a2bbe6a9687316a8bcb63bab54b8e8093424",
-      "extraction": "html-text-v1",
+      "url": "https://tile.loc.gov/storage-services/service/ll/usrep/usrep489/usrep489602/usrep489602.pdf",
+      "retrieved_at": "2026-12-25T17:44:26.896Z",
+      "raw_sha256": "sha256:522610ecdd2f46822c5ffc957fa0b906489d5dfcf9d2ef90b455b52dfa9a5291",
+      "text_sha256": "sha256:9a0e4cf9db4fcbf3c34aba4cde92f4e368e0e135c336b6b28f23b12bdb515f46",
+      "extraction": "pdfjs-text-v1",
       "normalizer": "text-v1",
-      "rights_status": "quote_only",
-      "raw_file": "raw/skinner-489-us-602.html",
+      "rights_status": "public_domain",
+      "raw_file": "raw/skinner-489-us-602.pdf",
       "text_file": "text/skinner-489-us-602.txt",
-      "note": "Page hosted by Cornell LII. The opinion text is a U.S. government work; the page also carries LII's own navigation and notes, so the snapshot is treated as quote-only."
+      "note": "U.S. Reports page scans from the Library of Congress, whose item record says \"no known restrictions on use or reproduction\" (https://www.loc.gov/item/usrep489602/). The file also has the Reporter of Decisions' syllabus, which is not part of the opinion, and lists of counsel; no private publisher's headnotes were found. Work of the U.S. Government, 17 U.S.C. 105 (https://www.govinfo.gov/about/policies). Pages 602-655. The machine-read text is good enough to quote if the quote is checked against the page image: 14 to 35 misreads in about 18,700 words, such as \"T. L. 0.\" for \"T. L. O.\" and lost footnote marks. Text read from the PDF's text layer with pdf.js (unpdf 3.1.0), then tidied line by line; the verifier does not re-run this extraction."
     },
     {
       "key": "carpenter-585-us-296",
-      "title": "Carpenter v. United States, 585 U.S. 296 (2018), No. 16-402",
-      "url": "https://www.law.cornell.edu/supremecourt/text/16-402",
-      "retrieved_at": "2026-12-25T04:19:40.836Z",
-      "raw_sha256": "sha256:50f375d353c9d0254c6afdf7ad5ce3ae21e42f1e4cf54a0328d00b64a1347428",
-      "text_sha256": "sha256:871505b1d242c97b7aae9ced618e061699dd6dc2b8f5311232bcbda95f3edef7",
-      "extraction": "html-text-v1",
+      "title": "Carpenter v. United States, 585 U.S. 296 (2018), No. 16-402 (slip opinion)",
+      "url": "https://www.supremecourt.gov/opinions/17pdf/16-402_h315.pdf",
+      "retrieved_at": "2026-12-25T17:44:28.331Z",
+      "raw_sha256": "sha256:957dd4a8a521febb07019e4ccd45b57bb7f92d1df806bc5b786785059e5c03e6",
+      "text_sha256": "sha256:c9cdede8947f080907497a8a39feb682983cc426af9744a358a0d9c2f4d269c3",
+      "extraction": "pdfjs-text-v1",
       "normalizer": "text-v1",
-      "rights_status": "quote_only",
-      "raw_file": "raw/carpenter-585-us-296.html",
+      "rights_status": "public_domain",
+      "raw_file": "raw/carpenter-585-us-296.pdf",
       "text_file": "text/carpenter-585-us-296.txt",
-      "note": "Page hosted by Cornell LII. The opinion text is a U.S. government work; the page also carries LII's own navigation and notes, so the snapshot is treated as quote-only."
+      "note": "Slip opinion from the Supreme Court's own site, issued before the final print, so it has slip page numbers and small wording differences from 585 U.S. 296-406 (\"free from officious meddling\" became \"intermeddling\"). Its text is digital, not scanned. The final version (https://www.govinfo.gov/content/pkg/USREPORTS-585/pdf/USREPORTS-585-296.pdf) was not pinned because its text layer drops letters throughout (\"identifed\", \"affrmed\"); check quotes against its page images. The file also has the Reporter of Decisions' syllabus, which is not part of the opinion, and lists of counsel; no private publisher's headnotes were found. Work of the U.S. Government, 17 U.S.C. 105 (https://www.govinfo.gov/about/policies). Text read from the PDF's text layer with pdf.js (unpdf 3.1.0), then tidied line by line; the verifier does not re-run this extraction."
     },
     {
       "key": "nsbu-ca11-24-10736",
@@ -89,13 +114,13 @@
       "url": "https://media.ca11.uscourts.gov/opinions/pub/files/202410736.pdf",
       "retrieved_at": "2026-12-25T04:19:41.140Z",
       "raw_sha256": "sha256:7527786e4696708dfadb34fa71882117f908bcbde85f1d3c19b578873d160144",
-      "text_sha256": "sha256:b50da99e08b8c5e508c8975bcabe30fb337256f60f5e0849da6e73d45e2ab50f",
-      "extraction": "pdftotext-layout-v1",
+      "text_sha256": "sha256:0d2f3c79d58d5608e0fb2e01d0911cb5987f64298f17dc54c19e24462b56f83a",
+      "extraction": "pdfjs-text-v1",
       "normalizer": "text-v1",
       "rights_status": "public_domain",
       "raw_file": "raw/nsbu-ca11-24-10736.pdf",
       "text_file": "text/nsbu-ca11-24-10736.txt",
-      "note": "Published opinion PDF from the Eleventh Circuit's own site. Text extracted with \"pdftotext -layout -enc UTF-8\" (pdftotext version 25.03.0), then tidied line by line; this extraction is not re-run by the verifier."
+      "note": "Published opinion PDF from the Eleventh Circuit's own site. Text read from the PDF's text layer with pdf.js (unpdf 3.1.0), then tidied line by line; the verifier does not re-run this extraction."
     },
     {
       "key": "rfpa-12-usc-ch35",
@@ -107,6 +132,9 @@
       "extraction": "html-text-v1",
       "normalizer": "text-v1",
       "rights_status": "public_domain",
+      "section_starts": [
+        "§34"
+      ],
       "raw_file": "raw/rfpa-12-usc-ch35.html",
       "text_file": "text/rfpa-12-usc-ch35.txt"
     }
