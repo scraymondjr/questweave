@@ -54,12 +54,12 @@ export class Board {
 
   /** What the public page shows. Nothing in it says which reviews are tests. */
   view(): PublicQuest[] {
-    return this.quests.map(({ key, line, title, place, level, summary, plugin }) => {
+    return this.quests.map(({ key, line, title, place, level, summary, goal, plugin }) => {
       const causeId = this.loaded.get(key);
       const state = causeId === undefined ? (plugin ? "next" : "draft") : this.finished(causeId) ? "finished" : "live";
       const [progress] = causeId === undefined ? [] : this.engine.allocator.progress(causeId);
       const asked = progress?.total ?? plugin?.config.templates?.length ?? 0;
-      return { key, line, title, place, level, summary, state, answered: progress?.done ?? 0, asked, published: existsSync(join(this.commonsDir, key)) };
+      return { key, line, title, place, level, summary, goal, state, answered: progress?.done ?? 0, asked, published: existsSync(join(this.commonsDir, key)) };
     });
   }
 

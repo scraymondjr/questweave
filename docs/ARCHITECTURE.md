@@ -322,6 +322,19 @@ Limits count from zero each time the worker starts. Exit code 0 means the queue 
 
 `bun run accept:model-stub` shows the whole loop with a stub in place of a model.
 
+### Running it for others
+
+The `Dockerfile` is the whole hub; CI builds it, starts it and restarts it. It needs one always-on machine and a disk, and nothing from any particular host.
+
+| Needs | Why |
+|---|---|
+| A disk at `/data` | The hub's key, database, sign-ups and published findings. **Back it up**: a hub that loses its key is a different hub, and every node must be pointed at the new one |
+| `PUBLIC_URL` | Its own https address, shown to nodes. The host's proxy does the https |
+| `CALLER_HEADER` | The header in which that proxy names the caller. Without it all nodes share one limit of 600 requests a minute, which 30 nodes can reach |
+| Exactly one copy running | SQLite has one writer |
+
+With 30 stub nodes on one machine the hub used 5 s of processor time in 107 s and 111 MB of memory, so the smallest server is enough.
+
 ## Commons bundle (`commons-bundle-v3`)
 
 `bun run admin export --data <folder> --cause <key>` writes a folder:

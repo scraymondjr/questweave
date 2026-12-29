@@ -8,6 +8,8 @@ export interface PublicQuest {
   place: string;
   level: string;
   summary: string;
+  /** What is so once it is over. */
+  goal?: string;
   /** live: nodes work on it. next: it starts by itself once there is room. draft: it still needs its sources pinned. */
   state: "live" | "next" | "draft" | "finished";
   answered: number;
@@ -36,9 +38,10 @@ export function publicPage(input: PublicPageInput): string {
   const { quests, repository, places } = input;
   const of = (state: PublicQuest["state"]) => quests.filter((quest) => quest.state === state);
   const where = (quest: PublicQuest) => `<p class=where><b>${esc(quest.line)}</b> · ${esc(quest.place)} · ${esc(quest.level)}</p>`;
-  const card = (quest: PublicQuest) => `<article>${where(quest)}<h3>${esc(quest.title)}</h3><p>${esc(quest.summary)}</p>
+  const goal = (quest: PublicQuest) => (quest.goal ? `<p><b>Done when</b> ${esc(quest.goal)}.</p>` : "");
+  const card = (quest: PublicQuest) => `<article>${where(quest)}<h3>${esc(quest.title)}</h3><p>${esc(quest.summary)}</p>${goal(quest)}
 <label>${quest.answered} of ${quest.asked} questions answered<progress max=${quest.asked} value=${quest.answered}></progress></label></article>`;
-  const row = (quest: PublicQuest) => `<li>${where(quest)}<h3>${esc(quest.title)}</h3><p>${esc(quest.summary)}</p><p class=tag>${quest.state === "next" ? "Ready. Starts by itself when a place opens" : "Needs its sources pinned before it can start"}</p></li>`;
+  const row = (quest: PublicQuest) => `<li>${where(quest)}<h3>${esc(quest.title)}</h3><p>${esc(quest.summary)}</p>${goal(quest)}<p class=tag>${quest.state === "next" ? "Ready. Starts by itself when a place opens" : "Needs its sources pinned before it can start"}</p></li>`;
   const done = (quest: PublicQuest) => `<li>${where(quest)}<h3>${quest.published ? `<a href="/v1/commons/${esc(quest.key)}/VIEW.md">${esc(quest.title)}</a>` : esc(quest.title)}</h3><p>${quest.answered} of ${quest.asked} questions answered</p></li>`;
   const free = places && Math.max(0, places.all - places.taken);
   const seats = !places ? "Nodes join by invitation for now." : free! > 0 ? `${free} of ${places.all} places are free.` : `All ${places.all} places are taken. Sign up to join the line${places.waiting > 0 ? `; ${places.waiting} waiting` : ""}.`;
@@ -63,6 +66,7 @@ a{color:var(--act)}a:focus-visible{outline:3px solid var(--act);outline-offset:3
 ${of("live").length === 0 ? "<p class=soft>Nothing is open at the moment.</p>" : `<div class=live>${of("live").map(card).join("")}</div>`}
 ${of("finished").length === 0 ? "" : `<h2>Finished Quests</h2><ul class=list>${of("finished").map(done).join("")}</ul>`}
 <h2>Quest lines</h2>
+<p class=soft>A Quest is a small project that ends. A Quest line groups those on one subject, and stays open for more.</p>
 <ul class=list>${input.lines.map(({ name, goal }) => `<li><h3>${esc(name)}</h3><p>${esc(goal)}</p></li>`).join("")}</ul>
 <h2>Next Quests</h2>
 <p class=soft>Up to three Quests are open at once. When one finishes, the next that is ready starts by itself.</p>

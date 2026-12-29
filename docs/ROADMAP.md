@@ -126,7 +126,7 @@ flowchart LR
 | Order | Quest | First deliverable | Status |
 |---|---|---|---|
 | 1 | **[Three live Quests](QUESTS.md)** from the KYC and CitizenDOGE Quest lines | Cited findings, each Quest a signed bundle | Built and checked with stub workers; not public yet |
-| 2 | **Waiting Quests** | One Portland contract, California high-risk programs, UK benefit overpayments, then drafts people pick up | Three ready; the rest need sources |
+| 2 | **Waiting Quests** | California state waste, court rulings on bank privacy, one Portland contract, California high-risk programs, UK benefit overpayments, then drafts people pick up | Five ready; the rest need sources |
 | 3 | **KYC Rule Map** | The customer-identification rule: verbatim text, authorising statute, who must comply, data collected, retention | Plug-in configured; no real run |
 | 4 | **KYC and the Fourth Amendment** | Chapter with coverage record; evidence and open questions only until a signer confirms | Chapter structure configured |
 | 5 | **CitizenDOGE: spending tables** | Cited totals from official spending data | Totals can be checked; no Quest uses one yet |

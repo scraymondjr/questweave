@@ -6,6 +6,7 @@ import type { CauseConfig, Quest, QuestLine } from "../charter/index.ts";
 export function questsOf({ name, instruction, promise, evidenceType, intendedUsers, quests }: QuestLine): Quest[] {
   return quests.map(({ questions, snapshots, ...quest }) => {
     if (!questions || !snapshots) return { ...quest, line: name };
+    if (!quest.goal) throw new Error(`Quest ${quest.key} does not say when it is done`);
     const config: CauseConfig = {
       key: quest.key,
       charter: `${name}, ${quest.place}: ${quest.title} ${quest.summary} ${promise}`,
@@ -16,7 +17,7 @@ export function questsOf({ name, instruction, promise, evidenceType, intendedUse
           key: "findings",
           kind: "cited findings",
           intendedUsers,
-          doneCondition: "Every question is answered in the source's own terms, and a stranger can check each answer against the quoted words",
+          doneCondition: `Done when ${quest.goal}. A stranger can check each answer against the quoted words`,
           priority: 1,
           parts: questions.map(([key, part]) => ({ key, name: part })),
         },
@@ -29,7 +30,7 @@ export function questsOf({ name, instruction, promise, evidenceType, intendedUse
       templates: questions.map(([key, , source, question]) => ({ key, type: "reading", parts: [key], source, evidenceType, class: "S", branch: quest.key, instruction, params: { question } })),
       extra: { line: name, place: quest.place, level: quest.level, signer: "None named. This Quest makes no judgment of its own; one may not be published without a named signer." },
     };
-    return { ...quest, line: name, plugin: { config, snapshots } };
+    return { ...quest, line: name, plugin: { config, snapshots, sources: [...new Set(questions.map(([, , source]) => source))] } };
   });
 }
 

@@ -1,8 +1,8 @@
 # Quests
 
-**QuestWeave is the swarm. A Quest is one problem it works on.** Quests on the same subject form a **Quest line**. Any public-interest subject can be one; these are the first two.
+**QuestWeave is the swarm. A Quest is one project it works on**, with a goal that can be reached and that says when it is over. Quests on the same subject form a **Quest line**, which works towards something larger and has no end of its own: more Quests can always be added. Any public-interest subject can be one; these are the first two.
 
-| Quest line | What it is after | Listed in |
+| Quest line | What it works towards | Listed in |
 |---|---|---|
 | **KYC and privacy** | What know-your-customer rules demand, cost and catch, and what could do the job without giving up privacy | [src/causes/kyc/quests.ts](../src/causes/kyc/quests.ts) |
 | **CitizenDOGE** | Fraud, waste and abuse at any level of government, in any country | [src/causes/citizen-doge/index.ts](../src/causes/citizen-doge/index.ts) |
@@ -34,8 +34,9 @@ The other drafts have no starting source yet; finding one is a real help.
 ## Adding a Quest
 
 1. Add its sources to `scripts/fetch-snapshots.ts`, run `bun run fetch:snapshots <folder>`, and read what was pinned. The pull request holds the link and fingerprints, not the text. Leave out any source that names private people, or that refuses automated readers.
-2. Write 5 to 8 first questions in its Quest line, each answerable from one pinned source.
-3. Run `bun test test/quests.test.ts`. It refuses a Quest whose sources give too few automatic reviewer tests.
+2. Say in `goal` when it is done: something that is true or not, reachable from its sources. If one Quest needs two goals, make two.
+3. Write 5 to 8 first questions in its Quest line, each answerable from one pinned source.
+4. Run `bun test test/quests.test.ts`. It refuses a Quest whose sources give too few automatic reviewer tests.
 
 Nobody writes reviewer tests: the hub makes them from the pinned text ([how](ARCHITECTURE.md#tests-made-from-a-source)). **A new Quest line** is one more list, registered in `src/app/plugins.ts`.
 

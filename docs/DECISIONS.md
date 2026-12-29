@@ -240,3 +240,9 @@ Where this section and an earlier one disagree, this one is newer. Database sche
 - **One runtime package, `unpdf` (pdf.js), pinned.** `pdftotext` had to be installed by hand and is not the same everywhere, and nodes now read PDFs themselves. The five PDF texts were pinned again with it; their lines differ slightly.
 - **The regulation is linked as in force on a date**, so that an amendment does not break the link.
 - **Preserving sources is left for later**, on the [roadmap](ROADMAP.md#later-ideas).
+
+## Small Quests in open Quest lines (2026-12-28)
+- **A Quest is a project with an end; a Quest line groups Quests and has none** (owner). Every Quest that can be worked on states its goal, which is its done condition and is shown on the page.
+- **The first KYC Quest became three**: what the identity rule demands, when the government may see bank records, and what courts have said. One had seven questions with no common end.
+- **A Quest pins only the sources it uses**, so follow-up questions stay on its subject and an unrelated dead link cannot hold it up.
+- **The rulings Quest also asks about the 1978 Act.** Scans of rulings give almost no automatic reviewer tests; the Act gives enough.

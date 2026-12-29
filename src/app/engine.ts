@@ -50,7 +50,10 @@ export interface Plugin {
   config: CauseConfig;
   /** Folder of pinned snapshots, relative to the repository root. */
   snapshots: string;
+  /** Keys of those it uses; left out, all of them. */
+  sources?: string[];
 }
+const recordsOf = ({ snapshots, sources }: Plugin) => readManifest(join(ROOT, snapshots)).snapshots.filter((record) => sources?.includes(record.key) ?? true);
 
 export interface LoadedPlugin {
   cause: LoadedCause;
@@ -66,7 +69,7 @@ export async function readSources(engine: Engine, plugin: Plugin): Promise<{ tex
   const dir = join(ROOT, plugin.snapshots);
   const texts = new Map<string, Uint8Array>();
   const problems: string[] = [];
-  const missing = readManifest(dir).snapshots.filter((record) => !existsSync(join(dir, record.text_file)) && !engine.evidence.snapshotText(record.text_sha256));
+  const missing = recordsOf(plugin).filter((record) => !existsSync(join(dir, record.text_file)) && !engine.evidence.snapshotText(record.text_sha256));
   await Promise.all(
     missing.map(async (record) => {
       try {
@@ -88,7 +91,7 @@ export async function readSources(engine: Engine, plugin: Plugin): Promise<{ tex
 export function loadPlugin(engine: Engine, plugin: Plugin, texts = new Map<string, Uint8Array>()): LoadedPlugin {
   const cause = engine.charter.load(plugin.config);
   const dir = join(ROOT, plugin.snapshots);
-  const records = readManifest(dir).snapshots;
+  const records = recordsOf(plugin);
   const unsafe = plugin.config.templates?.find((t) => records.some((record) => record.key === t.source && record.not_safe_to_quote));
   if (unsafe) throw new Error(`template ${unsafe.key}: its source ${unsafe.source} is marked not safe to quote`);
   const snapshots = records.map((record) => {

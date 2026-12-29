@@ -25,7 +25,9 @@ const ready = line.filter((quest) => quest.plugin);
 
 test("every ready Quest has a verified source for each question, no line takes every place, and they reach beyond one country and one level", () => {
   expect(ready.length).toBeGreaterThan(LIVE_QUESTS);
-  for (const { plugin } of ready) {
+  for (const { plugin, goal } of ready) {
+    expect(goal).toBeTruthy();
+    expect(plugin!.config.deliverables[0]!.doneCondition).toContain(goal!);
     const { snapshots } = readManifest(join(ROOT, plugin!.snapshots));
     for (const template of plugin!.config.templates!) expect(snapshots.map((s) => s.key)).toContain(template.source);
   }
@@ -76,7 +78,7 @@ const small = (n: number): Quest => {
     templates: [{ key: "ash", type: "reading", parts: ["ash"], source: "rules", evidenceType: "instruction", class: "S" as const, instruction: "Answer.", params: { question: "How long must the bed called Ash rest?" } }],
     followUps: { deliverable: "beds", max: 1, atOnce: 1 },
   };
-  return { key: `quest-${n}`, line: "Gardens", title: `Quest ${n}`, place: "Nowhere", level: "Garden", summary: "Made up.", plugin: { config, snapshots: relative(ROOT, dir) } };
+  return { key: `quest-${n}`, line: "Gardens", title: `Quest ${n}`, place: "Nowhere", level: "Garden", summary: "Made up.", plugin: { config, snapshots: relative(ROOT, dir), sources: ["rules"] } };
 };
 const gardens: Quest[] = [0, 1, 2, 3, 4].map(small).concat({ key: "later", line: "Gardens", title: "Later <b>", place: "x", level: "x", summary: "Not ready." });
 
@@ -223,9 +225,11 @@ test("one account can bring only one node", async () => {
 test("a worker told that there are too many requests waits, signs afresh and gets through", async () => {
   const { w } = await garden(join(tmp, "busy"));
   const nonces: string[] = [];
+  let asked = 0;
   const server = Bun.serve({
     port: 0,
     fetch: async (request) => {
+      if (request.method === "GET") return ++asked < 3 ? Response.json({ error: "too_many_requests" }, { status: 429 }) : Response.json(w.hub.info());
       const raw = (await request.json()) as { body: { nonce: string } };
       nonces.push(raw.body.nonce);
       if (nonces.length < 3) return Response.json({ error: "too_many_requests" }, { status: 429 });
@@ -233,7 +237,9 @@ test("a worker told that there are too many requests waits, signs afresh and get
       return Response.json(w.hub.handle("register", raw).reply);
     },
   });
-  const reply = await new HubClient(`http://127.0.0.1:${server.port}`, w.key.id, generateKeyPair(), 1).register({});
+  const client = new HubClient(`http://127.0.0.1:${server.port}`, w.key.id, generateKeyPair(), 1);
+  expect(await client.info()).toMatchObject({ hub: w.key.id });
+  const reply = await client.register({});
   expect(reply.body.registered).toBe(true);
   expect(new Set(nonces).size).toBe(3);
   await server.stop(true);

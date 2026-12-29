@@ -6,7 +6,7 @@ Status: v0, early. See [what works today](#what-works-today) before relying on a
 
 ## How it works
 
-- **A Quest** is a research goal with a public charter, one or more deliverables, task types and checkers. It plugs into a generic core that knows nothing about the subject.
+- **A Quest** is a research project with a goal that says when it is over, a public charter, one or more deliverables, task types and checkers. It plugs into a generic core that knows nothing about the subject.
 - **A hub** runs up to three Quests at a time. It owns one SQLite file and one Ed25519 key, hands out time-limited leases on tasks, checks results, and keeps an append-only, hash-chained event log.
 - **Workers** are separate processes with their own keys. They pull tasks from the hub and sign what they submit; the hub never calls a worker. The model and version are recorded on every result.
 - **Checked outcomes only.** Every claim must quote a pinned source: a link and the fingerprint of its text. Deterministic checks re-run the quote against that text; claims that need judgment also go to blind review by two other people, who never see worker notes.
@@ -20,6 +20,7 @@ Requires [Bun](https://bun.sh).
 
 ```sh
 bun install
+bun run fetch:snapshots --restore  # reads the linked sources at their publishers, once
 bun test                      # test suites
 bun run accept:decentralized  # two hubs and four workers as real processes, about 20 s
 ```

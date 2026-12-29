@@ -66,7 +66,7 @@ export interface FollowUps {
   atOnce: number;
 }
 
-/** Something worth asking. It is ready to be worked on once it has a plug-in; until then it is only listed. */
+/** One project with an end, on something worth asking. It is ready to be worked on once it has a plug-in; until then it is only listed. */
 export interface Quest {
   key: string;
   /** The name of the Quest line it belongs to. */
@@ -78,8 +78,10 @@ export interface Quest {
   level: string;
   /** What an answer would tell people, in one or two sentences. */
   summary: string;
-  /** Its charter and the folder of its pinned snapshots, relative to the repository root. */
-  plugin?: { config: CauseConfig; snapshots: string };
+  /** What is so once it is over, as the end of "Done when". Needed to be worked on. */
+  goal?: string;
+  /** Its charter, the folder of its pinned snapshots, relative to the repository root, and which of them it uses. */
+  plugin?: { config: CauseConfig; snapshots: string; sources: string[] };
 }
 
 /** A Quest as its line lists it. With questions it can be worked on; without, it waits for somebody to write them. */
@@ -90,9 +92,10 @@ export interface QuestDraft extends Omit<Quest, "line" | "plugin"> {
   questions?: [key: string, name: string, source: string, question: string][];
 }
 
-/** One use the swarm is put to: a subject with many quests, in the order they should start. */
+/** A group of quests on one subject, in the order they should start. Unlike a quest it has no end: more can always be added. */
 export interface QuestLine {
   name: string;
+  /** What it works towards. */
   goal: string;
   /** What each task tells its worker. */
   instruction: string;

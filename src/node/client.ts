@@ -50,8 +50,17 @@ export class HubClient {
   /** The hub's signed description of itself, including the rulebook it runs by. */
   info = () => this.read("hub");
 
+  private async get(path: string): Promise<Response> {
+    let response = await fetch(`${this.url}/v1/${path}`);
+    for (let i = 0; response.status === 429 && i < BUSY_TRIES; i++) {
+      await Bun.sleep(this.busyWaitMs);
+      response = await fetch(`${this.url}/v1/${path}`);
+    }
+    return response;
+  }
+
   private async read(path: string): Promise<Record<string, unknown>> {
-    const opened = open(await (await fetch(`${this.url}/v1/${path}`)).json());
+    const opened = open(await (await this.get(path)).json());
     if (!opened.ok || opened.envelope.signer !== this.hubId) throw new Error(`the answer to ${path} is not signed by the expected hub`);
     return opened.envelope.body;
   }
@@ -80,7 +89,7 @@ export class HubClient {
     const source = (await this.read(`sources/${id}`)).source as SnapshotBody;
     if (source.text_sha256 !== id) throw new Error(`snapshot ${id}: the hub sent the record of another source`);
     if (!source.copy_kept) return sourceText(source, this.sources);
-    const response = await fetch(`${this.url}/v1/snapshots/${id}`);
+    const response = await this.get(`snapshots/${id}`);
     if (!response.ok) throw new Error(`snapshot ${id}: HTTP ${response.status}`);
     const bytes = new Uint8Array(await response.arrayBuffer());
     if (contentId(bytes) !== id) throw new Error(`snapshot ${id}: the hub sent bytes with a different hash`);
