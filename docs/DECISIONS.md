@@ -256,7 +256,7 @@ Where this section and an earlier one disagree, this one is newer. Database sche
 ## Quests that grow until their goal is reached (2026-12-29, Protocol version 8)
 
 - **No limit on added questions.** It was nine per Quest, on the sources the Quest began with. The owner's reason: a swarm is there to explore from a starting point to a result, not to complete a list.
-- **The goal ends a Quest, and people's nodes say when.** Three must agree, one more than settles a claim, because ending cannot be undone.
+- **The goal ends a Quest, and people's nodes say when.** Three must agree, one more than settles a claim, because ending cannot be undone. Only people who have passed the exam are asked.
 - **Nodes may bring sources.** They are read by the screeners first and the hub last, so nobody can use the hub to fetch an address of their choice without two people agreeing.
 - **A third at most** for each person now counts against what was adopted so far. With fewer than three people who propose, a Quest stops at three questions each.
 - **Known gaps.** A model without a search tool can only name addresses it knows or finds in the text. A page whose text changes on each visit cannot be used. Whether real models judge a goal well is not measured yet.

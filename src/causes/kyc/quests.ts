@@ -12,7 +12,6 @@ const STATUTE = "usc-31-5318";
 const PRIVACY_ACT = "rfpa-12-usc-ch35";
 const BREACHES = "gao-07-737";
 const NOTICES = "bjs-breach-notices-2021";
-const AUSTRALIA = "oaic-breaches-2024-h2";
 const CANADA = "opc-idscan-2026";
 
 export const line: QuestLine = {
@@ -36,9 +35,8 @@ export const line: QuestLine = {
       questions: [
         ["linked", "Leaks that led to a crime", BREACHES, "Of the 24 largest breaches that GAO reviewed, how many had led to fraud on existing accounts or to new accounts, and in how many was no such link found?"],
         ["unknown", "Why nobody knows the full number", BREACHES, "Why does GAO say that the extent to which data breaches result in identity theft is not well known?"],
-        ["kind", "Which data does the most harm", BREACHES, "What kind of information must a breach include before new accounts can be opened with it, according to GAO?"],
+        ["kind", "Data that opens new accounts", BREACHES, "What kind of information must a breach include before new accounts can be opened with it, according to GAO?"],
         ["notified", "Victims who were told of a leak", NOTICES, "In 2021, what share of identity theft victims and of nonvictims learned that an entity with their personal information had a data breach, and what is not known about the order of the two events?"],
-        ["counted", "How people affected are counted", AUSTRALIA, "Where do the regulator's figures for the number of individuals affected by a breach come from?"],
         ["scans", "Scans of identity documents", CANADA, "What was reportedly taken in the breach at IDScan.net, and what do businesses use its technology for?"],
       ],
     },

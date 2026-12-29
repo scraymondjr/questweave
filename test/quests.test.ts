@@ -12,7 +12,7 @@ import { lineUp } from "../src/app/quests.ts";
 import { QUEST_LINES } from "../src/app/plugins.ts";
 import type { Quest } from "../src/charter/index.ts";
 import { readManifest } from "../src/evidence/index.ts";
-import { checkersFor, claimProblem, contentId, generateKeyPair, GOAL_TASK, READING_REVIEW, type ReadingAnswers, readingReviewBody, runChecker, seal, starters } from "../src/protocol/index.ts";
+import { checkersFor, claimProblem, contentId, generateKeyPair, EXAM_LENGTH, GOAL_TASK, PROPOSE_TASK, TRUST_OP, READING_REVIEW, type ReadingAnswers, readingReviewBody, runChecker, seal, starters } from "../src/protocol/index.ts";
 import { HubClient } from "../src/node/client.ts";
 import { site } from "../src/site/index.ts";
 import * as fixture from "../src/causes/fixture/index.ts";
@@ -97,6 +97,7 @@ function act(w: World, hub: Hub, node: TestNode, leased: Leased, done = false): 
     send({ answers }, seal(node.key, READING_REVIEW, 1, readingReviewBody(hub.id, leased.review as never, answers, "scripted", "1")).sig);
     return;
   }
+  if (leased.task.type === PROPOSE_TASK) return void node.call("lease/release", { lease: leased.lease.uid, reason: "nothing to ask" });
   if (leased.task.type === GOAL_TASK) return void send({ goal: { reached: done ? "yes" : "no", missing: done ? "" : "the other beds" } });
   const snapshot = leased.task.spec.inputs![0]!.snapshot;
   const text = new TextDecoder().decode(w.engine.evidence.snapshotText(snapshot)!);
@@ -123,7 +124,7 @@ async function garden(commons: string, quests = gardens) {
     }
   };
   const states = () => board.view().map((quest) => quest.state);
-  return { w, board, work, states };
+  return { w, board, nodes, work, states };
 }
 
 test("three Quests are live; their questions are settled with no test written by a person; when they finish they are published and the next start", async () => {
@@ -150,7 +151,11 @@ test("three Quests are live; their questions are settled with no test written by
 });
 
 test("a Quest is over as soon as its goal is reached, and says so; one that went quiet does not", async () => {
-  const { w, board, work, states } = await garden(join(tmp, "goal"));
+  const { w, board, nodes, work, states } = await garden(join(tmp, "goal"));
+  // Everyone has passed the exam: only they are asked about the goal.
+  w.engine.store.write((now) => {
+    for (const node of nodes) for (let i = 0; i < EXAM_LENGTH; i++) w.engine.store.log(now, board.live()[0]!, "engine", TRUST_OP, `person:${w.engine.store.personOf(node.id)}`, null, { area: "review", kind: "canary", good: true, ref: `t-${i}`, expected: i % 2 ? "accept" : "refuse" });
+  });
   work(true);
   await board.refresh();
   expect(states()).toEqual(["finished", "finished", "finished", "live", "live", "draft"]);

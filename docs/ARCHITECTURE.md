@@ -156,7 +156,7 @@ A cause with `followUps: {deliverable, atOnce}` in its config adds its own quest
 
 Newcomers do none of the first two. What they write in `leaves_open` can only prompt a proposal by someone who passed. **A new source** is proposed as its record, made by the proposer's own node. Screeners read it at its address, through `GET /sources/<id>`, before the hub does, so an unscreened proposal cannot make the hub fetch anything. Only public `https` addresses, 500 to 600,000 bytes of text, and no copy is handed out. Once pinned, the hub makes tests from it too, so tests do not run out as a Quest grows.
 
-**The goal** is asked about once the first questions are settled, then after every five new answers, or after any if nothing else is under way. Three people who say yes end the Quest; two who say no do not, and what they miss goes to proposers. They see every answer, so none of those is used to test them later. A Quest nobody has added to for 7 days closes without its goal, so that it does not hold a place for ever.
+**The goal** is asked about once the first questions are settled, then after every five new answers, or after any if nothing else is under way. Three people who say yes end the Quest; two who say no do not, and what they miss goes to proposers. Only people who pass the exam are asked: ending a Quest steers it, and whoever is asked sees every answer, so none of those can test them later. When people who had not passed were asked, about 1 in 12 simulated swarms ran out of tests and stopped. A Quest nobody has added to for 7 days closes without its goal, so that it does not hold a place for ever.
 
 **Dead ends** (refused, unanswerable or fallen questions) are shown to proposers, so that nobody walks the same path twice.
 

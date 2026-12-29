@@ -182,7 +182,6 @@ const CITIZEN_DOGE: Record<string, Target[]> = {
 const DATA_LEAKS: Target[] = [
   { key: "gao-07-737", title: "GAO-07-737, Personal Information: Data Breaches Are Frequent, but Evidence of Resulting Identity Theft Is Limited; However, the Full Extent Is Unknown (2007)", expect: ["GAO-07-737", "24 largest"], attempts: page("https://www.gao.gov/assets/a262904.html", GOV, "Work of the U.S. Government, 17 U.S.C. 105.") },
   { key: "bjs-breach-notices-2021", title: "US Bureau of Justice Statistics, Data Breach Notifications and Identity Theft, 2021", expect: ["NCJ 307824", "Nonvictims"], attempts: [{ url: "https://bjs.ojp.gov/document/dbnit21.pdf", kind: "pdf", rights_status: GOV, note: `Work of the U.S. Government, 17 U.S.C. 105. ${PDF_NOTE}` }] },
-  { key: "oaic-breaches-2024-h2", title: "Office of the Australian Information Commissioner, Notifiable Data Breaches Report: July to December 2024", expect: ["individuals worldwide"], attempts: [{ url: "https://www.oaic.gov.au/__data/assets/pdf_file/0021/251184/Notifiable-data-breaches-report-July-to-December-2024.pdf", kind: "pdf", rights_status: "quote_only", note: PDF_NOTE }] },
   { key: "opc-idscan-2026", title: "Office of the Privacy Commissioner of Canada, investigation into a data breach involving stolen identification details (21 September 2026)", expect: ["IDScan.net", "opened an investigation"], attempts: page("https://www.priv.gc.ca/en/opc-news/news-and-announcements/2026/nr-c_260921/", "quote_only", "Rights: quoted and linked to, not copied.") },
 ];
 

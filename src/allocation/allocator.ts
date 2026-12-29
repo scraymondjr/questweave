@@ -122,7 +122,10 @@ export class Allocator {
       const wants = (type: string) => (!filter.types || filter.types.includes(type)) && !filter.excludeTypes?.includes(type);
       const person = this.store.personOf(nodeId);
       const rights = this.checks.trust(person).review;
-      const seededOnly = new Set([...(rights.allowed ? [] : [REVIEW_TYPE]), ...(rights.readings ? [] : [READING_REVIEW_TASK, SCREEN_TASK, GOAL_TASK])]);
+      const seededOnly = new Set([...(rights.allowed ? [] : [REVIEW_TYPE]), ...(rights.readings ? [] : [READING_REVIEW_TASK, SCREEN_TASK])]);
+      // Saying that a Quest is done is a say too. It also shows every answer, which could then no longer test a person who still has to pass.
+      const passed = this.checks.exam(person).passed;
+      if (!passed) seededOnly.add(GOAL_TASK);
       for (const causeId of causeIds) {
         this.checks.escalate(causeId);
         this.plan(causeId);
@@ -133,7 +136,6 @@ export class Allocator {
       const packet = next();
       if (packet || !rights.readings) return packet;
       // Nothing else to do: a say in what comes next, or a chance to earn one.
-      const passed = this.checks.exam(person).passed;
       if (!wants(passed ? PROPOSE_TASK : READING_REVIEW_TASK)) return null;
       for (const causeId of causeIds) {
         if (passed) this.direction.offer(causeId, person);
@@ -154,8 +156,8 @@ export class Allocator {
     if (this.reviewWaitMs === 0) return [];
     const now = this.store.clock();
     const open = this.store.db
-      .query<{ id: number; uid: string; cause_id: number; replica_group: string; at: number }, []>(
-        `SELECT t.id, t.uid, t.cause_id, t.replica_group, e.at FROM tasks t JOIN events e ON e.op = 'task.create' AND e.object = 'task:' || t.uid
+      .query<{ id: number; uid: string; type: string; cause_id: number; replica_group: string; at: number }, []>(
+        `SELECT t.id, t.uid, t.type, t.cause_id, t.replica_group, e.at FROM tasks t JOIN events e ON e.op = 'task.create' AND e.object = 'task:' || t.uid
          WHERE t.state = 'open' AND t.uid IN (SELECT task_uid FROM review_tasks WHERE kind = 'claim' UNION SELECT task_uid FROM screenings UNION SELECT task_uid FROM goal_answers)`,
       )
       .all()
@@ -173,7 +175,7 @@ export class Allocator {
       .filter((task) => {
         const out = new Set(touched.all(task.cause_id, task.replica_group).map((row) => row.person));
         const place = (id: string) => contentId(`${task.uid} ${id}`);
-        const line = people.filter((id) => !out.has(id)).sort((a, b) => (place(a) < place(b) ? -1 : 1));
+        const line = people.filter((id) => !out.has(id) && (task.type !== GOAL_TASK || this.checks.exam(id).passed)).sort((a, b) => (place(a) < place(b) ? -1 : 1));
         return line.indexOf(person) > Math.floor((now - task.at) / this.reviewWaitMs);
       })
       .map((task) => task.id);

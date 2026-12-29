@@ -330,15 +330,16 @@ test("a node can bring a new source: others read it first, the hub reads it for 
   other.close();
 });
 
-test("a Quest ends when enough people say its goal is reached; until then what they miss is what proposers are asked for", () => {
+test("a Quest ends when enough people who passed the exam say its goal is reached; until then what they miss is what proposers are asked for", () => {
   const say = (node: TestNode, goal: unknown) => {
     const leased = node.lease([GOAL_TASK]);
     return leased && (send(node, leased, { goal }).goal as { ok: boolean });
   };
   // The reading leaves nothing open, so only the goal can ask for more.
-  const w = swarm({ leaves: "nothing found" });
+  const w = swarm({ leaves: "nothing found", trusted: ["ann", "ben", "cat", "dan"] });
   w.engine.direction.firstSettled = () => true;
   expect(propose(w.nodes.ben)).toBeNull();
+  expect(w.nodes.eve.lease([GOAL_TASK])).toBeNull(); // may review, but has not passed
   const first = w.nodes.ann.lease([GOAL_TASK])!;
   expect(first.task.spec.params).toMatchObject({ goal: expect.any(String), answers: [{ result: GOOD }] });
   expect(send(w.nodes.ann, first, { goal: { reached: "no", missing: "" } }).goal).toMatchObject({ ok: false });
@@ -352,7 +353,7 @@ test("a Quest ends when enough people say its goal is reached; until then what t
   expect(leased.task.spec.params!.missing).toEqual([short.missing, short.missing]);
   w.close();
 
-  const done = swarm();
+  const done = swarm({ trusted: ["ann", "ben", "cat", "dan", "eve"] });
   done.engine.direction.firstSettled = () => true;
   propose(done.nodes.ben);
   const yes = { reached: "yes", missing: "" };

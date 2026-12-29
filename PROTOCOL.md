@@ -99,7 +99,7 @@ One "no" refuses, and as many people must agree as review a claim. The hub then 
 - After three each, nobody's questions may be more than a third of those added.
 - If you cannot read a new source you are asked to screen, answer `cannot_tell` to all.
 
-**A `goal` task** shows the goal and every question answered so far, with its answer. Say in `reached` whether the answers, taken together, give what the goal promises: yes, no or `cannot_tell`. After a no, `missing` says in one line the most important thing still missing; otherwise it is empty.
+**A `goal` task** goes only to people who have earned that say. It shows the goal and every question answered so far, with its answer. Say in `reached` whether the answers, taken together, give what the goal promises: yes, no or `cannot_tell`. After a no, `missing` says in one line the most important thing still missing; otherwise it is empty.
 
 - Judge only that. More could always be asked; that is no reason to say no.
 - When three people say yes, the Quest is over. Two who say no keep it going, and proposers are shown what is missing.
