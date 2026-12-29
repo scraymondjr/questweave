@@ -170,7 +170,7 @@ A patient cheat reviews honestly, passes the exam, then proposes questions the s
 A task template with `restsOn` opens once each template it names has a verified claim, and hands those claims to the node in `params.premises`. The claim lists the ones it used in `reading.rests_on`, so the links are part of its id. Its own quotes come from one source, the task's.
 
 - The hub refuses a claim that names none, names one its task did not offer, or names one no longer verified.
-- Reviewers see the claims it rests on, and answer the four questions about those and the quotes together (`combined-four-questions@1`).
+- Reviewers see the claims it rests on, and answer the four questions about those and the quotes together (`combined-four-questions@2`).
 - **It is settled only while planted readings for a combined question are loaded**, at least one good and one false. In the file they look like any other; the hub fills in `rests_on` with the claims verified at that moment, so write them to hold whatever wording those have.
 - Export withholds a claim if one it rests on is not in the bundle. Nothing reopens it by itself when a premise falls.
 

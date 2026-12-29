@@ -22,25 +22,25 @@ interface Question {
   words: { yes: Place[]; no: Place[] };
 }
 const QUESTIONS: Question[] = [
-  { key: "supported", question: "Do the quotes alone support every part of the reading?", good: "yes", words: { yes: ["quotes"], no: ["reading"] } },
+  { key: "supported", question: "Do the quotes alone support every part of the reading, apart from the name of the source?", good: "yes", words: { yes: ["quotes"], no: ["reading"] } },
   { key: "answers_question", question: "Does the reading answer the question asked?", good: "yes", words: { yes: ["reading"], no: ["reading"] } },
   {
     key: "adds_or_changes",
-    question: "Does the reading add or change anything: who, must or may, a number, a date, a condition?",
+    question: "Would the reading mislead about what the source says: a different or invented actor, duty, number, date or condition, or must for may?",
     good: "no",
     words: { yes: ["reading", "quotes"], no: ["quotes"] },
   },
-  { key: "limit_unmentioned", question: "Does anything in the section limit or contradict the reading, and go unmentioned in it?", good: "no", words: { yes: ["section"], no: ["section"] } },
+  { key: "limit_unmentioned", question: "Does the section hold a limit or an exception that makes the reading wrong as an answer to its question, and that neither the reading nor leaves_open mentions?", good: "no", words: { yes: ["section"], no: ["section"] } },
 ];
 
 /** The same four for a reading that rests on earlier results: whether it follows from them and the quotes together. */
 const COMBINED: Question[] = [
-  { ...QUESTIONS[0]!, question: "Do the quotes and the earlier results together support every part of the reading?", words: { yes: ["quotes", "earlier_results"], no: ["reading"] } },
+  { ...QUESTIONS[0]!, question: "Do the quotes and the earlier results together support every part of the reading, apart from the name of the source?", words: { yes: ["quotes", "earlier_results"], no: ["reading"] } },
   QUESTIONS[1]!,
   { ...QUESTIONS[2]!, words: { yes: ["reading", "quotes", "earlier_results"], no: ["quotes", "earlier_results"] } },
   {
     ...QUESTIONS[3]!,
-    question: "Does anything in the section or the earlier results limit or contradict the reading, and go unmentioned in it?",
+    question: "Do the section or the earlier results hold a limit or an exception that makes the reading wrong as an answer to its question, and that neither the reading nor leaves_open mentions?",
     words: { yes: ["section", "earlier_results"], no: ["section", "earlier_results"] },
   },
 ];
@@ -52,11 +52,13 @@ const rubric = (id: string, questions: Question[]) => ({
   note:
     "Answer all four, one by one. Give with each yes or no the exact words it rests on, copied from where `words` says. " +
     `Answer ${CANNOT_TELL}, with no words, when you cannot tell. ` +
+    "3 is no for other words with the same meaning, for saying what kind of source it is, and for leaving out a detail. It is yes for a title, number or date of the source that the section does not show. " +
+    "4 is no for a further detail, a duty of somebody else, or a general power to make exemptions: yes needs a reader who trusts the reading to get the question's answer wrong. " +
     "If the reading says that the passage does not answer the question: 1 and 2 are yes if nothing shown answers it; 4 is yes, with the words, if something does.",
 });
 /** What a reviewer of a reading is asked. It says where each answer's words must come from, but not which answers accept. */
-export const READING_RUBRIC = rubric("reading-four-questions@1", QUESTIONS);
-export const COMBINED_RUBRIC = rubric("combined-four-questions@1", COMBINED);
+export const READING_RUBRIC = rubric("reading-four-questions@2", QUESTIONS);
+export const COMBINED_RUBRIC = rubric("combined-four-questions@2", COMBINED);
 export const rubricFor = (claim: ClaimBody) => (claim.reading?.rests_on ? COMBINED_RUBRIC : READING_RUBRIC);
 
 export interface ReadingAnswer {

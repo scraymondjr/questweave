@@ -2,7 +2,7 @@
 # a Cloudflare Tunnel. TUNNEL_TOKEN is a Fly secret. PUBLIC_URL is added once the domain is chosen.
 #   fly deploy --ha=false --no-public-ips
 app = "questweave"
-primary_region = "lax"
+primary_region = "sjc"
 kill_timeout = "30s"
 
 [env]

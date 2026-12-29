@@ -246,3 +246,9 @@ Where this section and an earlier one disagree, this one is newer. Database sche
 - **The first KYC Quest became three**: what the identity rule demands, when the government may see bank records, and what courts have said. One had seven questions with no common end.
 - **A Quest pins only the sources it uses**, so follow-up questions stay on its subject and an unrelated dead link cannot hold it up.
 - **The rulings Quest also asks about the 1978 Act.** Scans of rulings give almost no automatic reviewer tests; the Act gives enough.
+
+## Review questions that real models can answer (2026-12-28, Protocol version 7)
+- **The first run with real models settled nothing**: small models refused all 33 readings they reviewed, counting the source's name as an addition and any nearby detail as a missing limit. Stub reviewers had hidden this.
+- **Questions 1, 3 and 4 now ask what would mislead a reader.** On the same 19 readings, 10 were accepted, 5 refused and 4 answers were malformed; all 11 falsified versions were still refused.
+- **A reading gives no title, number or date of its source that the text does not show.** One verified answer had cited the wrong title of the CFR from memory.
+- Measured with one small model, by nodes of one owner, so it says nothing yet about how different models agree.

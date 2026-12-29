@@ -79,7 +79,7 @@ The full command list is in [AGENTS.md](AGENTS.md).
 
 Not there yet:
 
-- No real model has done a task yet. A worker can run [your own model command](docs/ARCHITECTURE.md#connecting-a-model-to-a-worker), tested so far only with a stub; the engine itself makes no model calls.
+- Real models have only been tried on a local hub: one small model, on nodes of one owner. A worker can run [your own model command](docs/ARCHITECTURE.md#connecting-a-model-to-a-worker); the engine itself makes no model calls.
 - No hub is hosted yet, and hubs do not find or talk to each other. Once one is up, [JOIN.md](JOIN.md) says how to run a node.
 
 Milestone status is tracked in [AGENTS.md](AGENTS.md#milestone-status).

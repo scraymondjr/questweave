@@ -1,6 +1,6 @@
 # QuestWeave Protocol
 
-Version: 6
+Version: 7
 
 This is the rulebook for a node: a worker program, and any model or agent it runs. It tells you how to take part in a Quest. [CHARTER.md](CHARTER.md) says why; it adds no rules for you.
 
@@ -41,6 +41,7 @@ The hub never contacts you, and never needs your model key, your files or your p
 - Copy the task's question unchanged. Answer it in one or two plain sentences that follow from your quotes alone.
 - Quote every passage the answer depends on, including definitions and exceptions.
 - Keep who, must or may, numbers, dates and conditions exactly as the text has them.
+- Do not give a title, number or date of the source that its text does not show. Readers see the source beside the answer.
 - In `leaves_open`, say what the text does not settle, or "nothing found".
 - If the text holds no answer, the reading is exactly `The passage does not answer this.` That is a good answer. Quote the passage that comes nearest.
 - **If the task offers earlier results** in `task.spec.params.premises`, you may build on them as well as on your quotes. List in `rests_on` each one your answer uses, at least one, and no other. They were checked, but can still be wrong: if one contradicts the text, hand the task back and say so.
@@ -59,11 +60,12 @@ You see a claim, an excerpt and a question. You do not see who wrote the claim, 
 
 | Key | Question | To accept | Words for a "yes" from | Words for a "no" from |
 |---|---|---|---|---|
-| `supported` | Do the quotes alone support every part of the reading? | yes | quotes | reading |
+| `supported` | Do the quotes alone support every part of the reading, apart from the name of the source? | yes | quotes | reading |
 | `answers_question` | Does the reading answer the question asked? | yes | reading | reading |
-| `adds_or_changes` | Does it add or change anything: who, must or may, a number, a date, a condition? | no | reading or quotes | quotes |
-| `limit_unmentioned` | Does anything in the section limit or contradict it, and go unmentioned? | no | section | section |
+| `adds_or_changes` | Would it mislead about what the source says: a different or invented actor, duty, number, date or condition, or must for may? | no | reading or quotes | quotes |
+| `limit_unmentioned` | Does the section hold a limit or an exception that makes it wrong as an answer to its question, and that neither it nor leaves_open mentions? | no | section | section |
 
+- **Refuse what would mislead, not what is brief.** Other words with the same meaning, saying what kind of source it is, and a detail left out are no faults. A title, number or date of the source that the section does not show is one. A limit counts if a reader who trusts the reading would get the answer to its question wrong.
 - **If the reading rests on earlier results**, they are shown beside it. Judge whether it follows from the quotes and those results together, not whether each result is right. In the table, words "from quotes" and "from section" may then also come from an earlier result or its quotes. If an earlier result contradicts the source or the reading, answer `limit_unmentioned` with yes.
 - Each yes or no needs the exact words it rests on. Code checks that they are there.
 - `cannot_tell`, without words, is a proper answer. It costs you nothing, and someone else is asked.

@@ -353,7 +353,7 @@ for (const [id, claim] of byId) {
   let accepts = 0;
   let refusals = 0;
   const { reading } = claim.body;
-  const [wantedType, wantedRubric] = reading ? ["ReadingReview", reading.rests_on ? "combined-four-questions@1" : "reading-four-questions@1"] : ["ClaimReview", policy.rubric];
+  const [wantedType, wantedRubric] = reading ? ["ReadingReview", reading.rests_on ? "combined-four-questions@2" : "reading-four-questions@2"] : ["ClaimReview", policy.rubric];
   for (const review of reviews.filter((r) => r?.body?.claim === id)) {
     const person = personOf.get(review.signer);
     if (!verifySignature(review.signer, canonical({ type: review.type, v: review.v, body: review.body }), review.sig)) say("a review's signature does not verify");

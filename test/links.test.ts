@@ -141,7 +141,7 @@ test("reviewers see the earlier results beside the claim, for planted readings a
   for (const packet of shown) {
     expect(packet.premises).toEqual([FIRST]);
     expect(packet.claim.reading!.rests_on).toEqual([w.first]);
-    expect(packet.rubric.id).toBe("combined-four-questions@1");
+    expect(packet.rubric.id).toBe("combined-four-questions@2");
   }
   w.close();
 });

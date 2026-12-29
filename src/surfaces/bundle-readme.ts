@@ -94,17 +94,17 @@ SHA-256 and Ed25519 implementation.
 8. **Reviews of readings.** The same rules about people hold, but the line is
    \`{type: "ReadingReview", v: 1, body, signer, sig}\` with body
    \`{hub, claim, rubric, section: {start, end}, answers, model, model_version}\` and
-   \`rubric\` is \`reading-four-questions@1\`. \`answers\` has exactly these four, each
+   \`rubric\` is \`reading-four-questions@2\`. \`answers\` has exactly these four, each
    \`{answer, words}\`:
 
    | Key | Question | To accept | Words for "yes" from | Words for "no" from |
    |---|---|---|---|---|
    | \`supported\` | Do the quotes alone support every part of the reading? | yes | quotes | reading |
    | \`answers_question\` | Does the reading answer the question asked? | yes | reading | reading |
-   | \`adds_or_changes\` | Does the reading add or change anything? | no | reading or quotes | quotes |
-   | \`limit_unmentioned\` | Does anything in the section limit or contradict it, and go unmentioned? | no | section | section |
+   | \`adds_or_changes\` | Would the reading mislead about what the source says? | no | reading or quotes | quotes |
+   | \`limit_unmentioned\` | Does the section hold a limit that makes the reading wrong as an answer, and that goes unmentioned? | no | section | section |
 
-   - For a reading with \`rests_on\`, \`rubric\` is \`combined-four-questions@1\`: the same keys and
+   - For a reading with \`rests_on\`, \`rubric\` is \`combined-four-questions@2\`: the same keys and
      answers, but \`supported\` asks whether the quotes and the earlier results together
      support the reading. Words said above to come from the quotes or the section may
      then also come from the \`proposition\` or a quote of a claim it rests on.

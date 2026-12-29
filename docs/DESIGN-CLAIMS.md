@@ -37,8 +37,8 @@ Reviewers see the question, the reading, the quotes and the **whole section** ar
 |---|---|---|
 | 1 | Do the quotes alone support every part of the reading? | yes |
 | 2 | Does the reading answer the question asked? | yes |
-| 3 | Does the reading add or change anything: who, must or may, a number, a date, a condition? | no |
-| 4 | Does anything in the section limit or contradict it, and go unmentioned? | no |
+| 3 | Would the reading mislead about what the source says: a different or invented actor, duty, number, date or condition, or must for may? | no |
+| 4 | Does the section hold a limit or an exception that makes the reading wrong as an answer to its question, and that neither the reading nor leaves_open mentions? | no |
 
 - Each answer needs the exact words it rests on. Code checks that those words exist.
 - "Cannot tell" is allowed, is not penalised, and sends the claim to another reviewer.
