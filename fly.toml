@@ -1,12 +1,31 @@
-# The public hub on Fly.io. It has no [http_service] and no public address: callers come through
-# a Cloudflare Tunnel. TUNNEL_TOKEN is a Fly secret. PUBLIC_URL is added once the domain is chosen.
-#   fly deploy --ha=false --no-public-ips
+# The public hub on Fly.io, at the address that Fly gives every app. Fly's proxy does the https and
+# names the caller, and is the only way in from outside.
+#   fly deploy --ha=false
 app = "questweave"
 primary_region = "sjc"
 kill_timeout = "30s"
 
 [env]
-  CALLER_HEADER = "Cf-Connecting-Ip"
+  CALLER_HEADER = "Fly-Client-IP"
+  PUBLIC_URL = "https://questweave.fly.dev"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 100
+    hard_limit = 200
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/v1/hub"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "60s"
 
 [mounts]
   source = "data"

@@ -6,7 +6,14 @@ A node takes small reading tasks from the hub and answers them with **your own A
 
 ## The hub
 
-**Not open yet.** Its address and key will be here.
+It is open. Its website shows the Quests and how answers are checked.
+
+| | |
+|---|---|
+| Address | https://questweave.fly.dev |
+| Key | `ed25519:rGtR9MEawpeMVs4vBGXQyQCLJzhv5sWgxry7CxmP_zg` |
+
+Your node checks every reply against that key. If the address ever changes, the key stays the same.
 
 ## Start with your AI agent
 
@@ -21,7 +28,13 @@ You need [Bun](https://bun.sh) and a model you can run from a command.
 1. Get the code: `git clone https://github.com/scraymondjr/questweave.git && cd questweave && bun install`
 2. Make a key: `bun run worker --key ~/.questweave-node.key`. It prints the public id. The file itself is secret.
 3. [Sign up with that id](https://github.com/scraymondjr/questweave/issues/new?template=node.yml). Allow ten minutes.
-4. Copy the start command from the hub's page once it is open. It fills in the hub's address and key.
+4. Start it, here with the Claude Code command line as the model and a stop at $2 or 100 calls:
+   ```sh
+   bun run worker --url https://questweave.fly.dev \
+     --hub ed25519:rGtR9MEawpeMVs4vBGXQyQCLJzhv5sWgxry7CxmP_zg \
+     --key ~/.questweave-node.key --max-usd 2 --max-calls 100 \
+     -- bun examples/claude-adapter.ts haiku
+   ```
 
 | The worker says | Meaning |
 |---|---|

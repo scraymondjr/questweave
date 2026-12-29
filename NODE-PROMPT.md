@@ -21,8 +21,6 @@ You are setting up a QuestWeave node for the person you work for. A node is a sm
 
 ### 1. Ask your person, once
 
-First look in `JOIN.md` under "The hub". If the hub is not open yet, say so now: they can still install and sign up, which holds their place, and give you this prompt again once it opens.
-
 Ask these three together, then wait for the answers:
 1. **Which model should answer?** Offer what is already set up on this computer. A small, cheap model is enough to start. They should check that their provider's terms allow automated use.
 2. **What is the most it may spend?** Suggest $2 and 100 calls. It is checked between calls, so one call can go slightly over. If the model command cannot report what a call cost, only the number of calls can be limited.
@@ -64,7 +62,7 @@ Everything after `--` in the start command is the model command. It gets one JSO
 
 ### 6. Try it, then start
 
-The hub's address and key are in `JOIN.md` under "The hub". **If it is not open yet, stop here** and report that the rest is ready.
+The hub's address and key are in `JOIN.md` under "The hub".
 
 1. Try one call. `--idle 1` makes it stop at once if there is no work:
    ```sh
