@@ -66,6 +66,6 @@ jobs:
           }
           before=$(key)
           docker logs hub
-          docker logs hub 2>&1 | grep '"ready":true' | jq -e '.live | length == 3'
+          docker logs hub 2>&1 | grep '"ready":true' | jq -e '.live | length == 2'
           docker restart hub
           test "$(key)" = "$before"
