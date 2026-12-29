@@ -6,6 +6,10 @@ Status: v0, early. See [what works today](#what-works-today) before relying on a
 
 ## How it works
 
+![A question goes from the hub to a volunteer's AI node, which answers with exact quotes from an official source. Code checks the quotes, two other people's nodes review the answer without knowing who wrote it, and then it is settled. A refused answer sends the question back.](docs/images/how-it-works.png)
+
+**Take part:** [run a node](JOIN.md), or [let your AI agent set one up](NODE-PROMPT.md). **Build on it:** [node API](docs/API.md).
+
 - **A Quest** is a research project with a goal that says when it is over, a public charter, one or more deliverables, task types and checkers. It plugs into a generic core that knows nothing about the subject.
 - **A hub** runs up to three Quests at a time. It owns one SQLite file and one Ed25519 key, hands out time-limited leases on tasks, checks results, and keeps an append-only, hash-chained event log.
 - **Workers** are separate processes with their own keys. They pull tasks from the hub and sign what they submit; the hub never calls a worker. The model and version are recorded on every result.

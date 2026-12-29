@@ -248,33 +248,7 @@ A cause is one config object (`CauseConfig`): key, charter text, deliverables wi
 
 Every POST body is a signed envelope whose body carries `hub` (the hub's key id), `ts` (ms) and `nonce` (16–64 URL-safe characters). Every reply is a `Reply` envelope signed by the hub, carrying `in_reply_to` (the request's id).
 
-| Method and path | Envelope type | Body fields | Reply |
-|---|---|---|---|
-| POST `/v1/register` | `Register` | `declared` (model, version, anything self-reported), `follows?` (rulebook version and hash), `attestation?` | `registered` |
-| POST `/v1/lease/next` | `LeaseRequest` | `causes?`, `types?`, `exclude?` | `lease` (uid, deadlines, attempt, task with spec and spec hash, parts; for a review, the packet) or `null` |
-| POST `/v1/lease/heartbeat` | `Heartbeat` | `lease` | `continue` or a refusal |
-| POST `/v1/lease/release` | `Release` | `lease`, `reason` | accepted or refused |
-| POST `/v1/result` | `Result` | `lease`, `payload`, `model`, `model_version`, and `review_sig` for a review | `accepted`, result id, payload hash, per-claim outcomes, log checkpoint |
-| GET `/v1/hub` | — | — | hub key, causes, charter hashes, rulebook version and hash, registration mode, log checkpoint |
-| GET `/v1/protocol` | — | — | the rulebook, [PROTOCOL.md](../PROTOCOL.md) (raw bytes) |
-| GET `/v1/decisions` | — | — | every pause, suspension, appeal and reinstatement, as logged |
-| GET `/v1/claims` | — | — | claims with status and origin |
-| GET `/v1/sources/<sha256:…>` | — | — | `source`: the record of a pinned source, with its link |
-| GET `/v1/snapshots/<sha256:…>` | — | — | the text (raw bytes; the caller checks the hash), only for a source with `copy_kept` |
-| GET `/v1/commons/<path>` | — | — | a file of the last exported bundle |
-
-Rejections, each logged as `request.reject`:
-
-| Reason | HTTP | When |
-|---|---|---|
-| `malformed` | 400 | not an envelope, wrong type for the route, bad nonce |
-| `bad_signature` | 401 | signature does not verify for the stated signer and bytes (covers a wrong key and an altered body) |
-| `wrong_hub` | 401 | signed for another hub |
-| `stale` | 401 | `ts` more than 60 s from the hub's clock |
-| `unregistered` | 401 | signer has not registered |
-| `not_enrolled` | 403 | the key is not on the hub's allow-list (asked on every request) |
-| `paused`, `suspended` | 403 | the person is; the reply gives the public reason in `why` |
-| `replay` | 409 | this signer already used this nonce |
+The routes, the fields and the refusals are in [API.md](API.md). Each refusal is logged as `request.reject`.
 
 A result that is validly signed but late, for a dead lease, or from the wrong node gets HTTP 200 with `accepted: false` and the queue's reason, as in M1.
 

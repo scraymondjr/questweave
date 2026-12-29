@@ -1,7 +1,7 @@
 // L7: signed requests, registration, replay protection, pull-only leasing, and
 // the real HTTP server on 127.0.0.1 with the outbound-only worker client.
 import { afterAll, expect, test } from "bun:test";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MAX_SKEW_MS, ROUTES, serveHub } from "../src/api/index.ts";
@@ -207,6 +207,15 @@ test("HTTP: the hub listens on loopback only and describes itself in a signed do
   for (const word of [...Object.keys(ROUTES), "paused", "suspended", "not_enrolled", "replay", "stale", "wrong_hub"]) expect(text).toContain(word);
   expect(info.envelope.body.protocol).toEqual({ version: "7", sha256: contentId(rules) });
   expect(info.envelope.body).toMatchObject({ api: 1, causes: [{ key: "garden-guide", charter_hash: w.loaded.cause.charterHash }] });
+});
+
+test("HTTP: the example client in docs/API.md, which uses no code of this repository, registers and takes work", async () => {
+  w.now = Date.now(); // the client signs with the real clock
+  const key = join(dir, "example.key");
+  writeFileSync(key, JSON.stringify(generateKeyPair()));
+  const child = Bun.spawn([process.execPath, "examples/api-client.mjs", "ask"], { env: { ...process.env, HUB_URL: url, HUB_KEY: w.hub.id, NODE_KEY: key }, stdout: "pipe", stderr: "pipe" });
+  expect(await new Response(child.stdout).text()).toMatch(/^registered: true\nquestion: .+\?\nhanded back: true\n$/);
+  for (const path of Object.keys(ROUTES)) expect(readFileSync("docs/API.md", "utf8")).toContain(`/v1/${path}`);
 });
 
 test("HTTP: a worker registers, pulls work, fetches its snapshot by hash, and submits, all outbound and signed", async () => {

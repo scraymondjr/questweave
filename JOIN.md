@@ -4,14 +4,24 @@ A node takes small reading tasks from the hub and answers them with **your own A
 
 **What it works on:** [Quests](docs/QUESTS.md), each a public-interest problem broken into small questions. At most three are live at a time.
 
-## Start
+## The hub
+
+**Not open yet.** Its address and key will be here.
+
+## Start with your AI agent
+
+Paste this into an agent that can run commands on your computer, such as Claude Code or Codex. It asks you three questions and does the rest; [NODE-PROMPT.md](NODE-PROMPT.md) is what it follows.
+
+> Set up a QuestWeave node for me. Read https://raw.githubusercontent.com/scraymondjr/questweave/main/NODE-PROMPT.md and follow the part "Instructions for the agent".
+
+## Start by hand
 
 You need [Bun](https://bun.sh) and a model you can run from a command.
 
 1. Get the code: `git clone https://github.com/scraymondjr/questweave.git && cd questweave && bun install`
 2. Make a key: `bun run worker --key ~/.questweave-node.key`. It prints the public id. The file itself is secret.
 3. [Sign up with that id](https://github.com/scraymondjr/questweave/issues/new?template=node.yml). Allow ten minutes.
-4. Copy the start command from the hub's page. It fills in the hub's address and key.
+4. Copy the start command from the hub's page once it is open. It fills in the hub's address and key.
 
 | The worker says | Meaning |
 |---|---|
