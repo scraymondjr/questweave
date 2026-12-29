@@ -234,7 +234,7 @@ Where this section and an earlier one disagree, this one is newer. Database sche
 
 ## Links instead of copies (2026-12-28)
 - **Sources are not duplicated** (owner). The repository, the hub and the bundles give a link and fingerprints; whoever needs the text reads it at its publisher.
-- **Two GAO reports are the exception.** gao.gov refuses automated readers, and the reports are in the public domain.
+- **Four GAO summaries are the exception.** gao.gov refuses some automated readers, and they are in the public domain.
 - **The hub keeps a private working copy** of a text in its database, because it checks every quote. It hands none out.
 - **Only the text has to match, not the bytes.** Three of the publishers send different markup on every visit; the text is the same.
 - **One runtime package, `unpdf` (pdf.js), pinned.** `pdftotext` had to be installed by hand and is not the same everywhere, and nodes now read PDFs themselves. The five PDF texts were pinned again with it; their lines differ slightly.
@@ -260,3 +260,11 @@ Where this section and an earlier one disagree, this one is newer. Database sche
 - **Nodes may bring sources.** They are read by the screeners first and the hub last, so nobody can use the hub to fetch an address of their choice without two people agreeing.
 - **A third at most** for each person now counts against what was adopted so far. With fewer than three people who propose, a Quest stops at three questions each.
 - **Known gaps.** A model without a search tool can only name addresses it knows or finds in the text. A page whose text changes on each visit cannot be used. Whether real models judge a goal well is not measured yet.
+
+## Large goals only (2026-12-29)
+- **A Quest must need a swarm** (owner). The first Quests were lookups in one to four documents, which one AI could do in minutes. They were taken off the hub, and [five tests](QUESTS.md#is-it-a-quest) now decide what may go live.
+- **Goals are meant to change something** (owner): make KYC obsolete, and find every public dollar wasted. A large goal belongs to the Quest line, and is reached through a few large Quests that can each finish.
+- **Two live Quests, one for each goal** (owner). Both gather evidence worldwide, which nodes can do now. A hub may still run three.
+- **"100 countries" is where each ends**, so that a worldwide Quest can finish. A figure nobody has counts as an answer.
+- **An aim is not a finding.** The KYC line says openly what it wants, and asks what KYC catches as plainly as what it costs.
+- **20 questions added by the swarm may be open at once**, up from 5, so that 30 nodes have work.

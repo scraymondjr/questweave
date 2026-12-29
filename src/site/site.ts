@@ -167,7 +167,7 @@ ${questMap(routes, next, { width: 360, height: 290, compact: true, className: "m
 <ol class="legend">
 ${live.map((quest, i) => `<li class="l${colour(s, quest)}">${pennant(i + 1)}${linkTo(quest)}<span class="n">${count(quest)}</span></li>`).join("\n")}
 </ol>
-<p class="mapkey"><span><b class="dot"></b>A question</span><span><b class="dot done"></b>Answered</span><span><i></i>A Quest waiting to start</span></p>
+<p class="mapkey"><span><b class="dot"></b>A question</span><span><b class="dot done"></b>Answered</span>${next.length > 0 ? "<span><i></i>A Quest waiting to start</span>" : ""}</p>
 </div>
 </div></div>
 <div class="wrap doors">
@@ -204,8 +204,8 @@ ${live.length === 0 ? '<p class="sub">Nothing is live at the moment.</p>' : live
 ${band("Finished", "Each has its findings, with every quote and review, as files that anyone can check.", of(s, "finished").map((quest) => row(quest, `${count(quest)}${quest.reached ? "" : ", goal not reached"}`)))}
 ${band("Waiting to start", "Their sources are found and their questions written. When a live Quest finishes, the first in line starts by itself.", of(s, "next").map((quest) => row(quest, where(quest))))}
 <section><div class="wrap">
-<h2>Ideas that still need sources</h2>
-<p class="sub">Quests on one subject form a Quest line. A line has no end of its own: more Quests can always be added. An idea becomes a Quest once someone finds public sources for it and writes its first questions. <a href="${file(s, "docs/QUESTS.md")}">How to pick one up</a>.</p>
+<h2>What each line works towards</h2>
+<p class="sub">Quests on one subject form a Quest line, which works towards one large goal. These are the Quests that come after the live ones. <a href="${file(s, "docs/QUESTS.md")}">How a Quest is judged and added</a>.</p>
 <div class="lines">
 ${s.lines.map(({ name, goal }, i) => `<div class="l${i % 4}"><h3><i class="sw solid"></i>${esc(name)}</h3><p>${esc(goal)}</p><ul>${ideas(name)}</ul></div>`).join("\n")}
 </div>

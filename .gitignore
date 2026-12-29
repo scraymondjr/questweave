@@ -7,7 +7,9 @@ node_modules/
 planted-*.json
 # Sources are linked to, not copied: `bun run fetch:snapshots --restore` gets them onto this machine.
 # Only those with "copy_kept" in their manifest.json are committed.
-snapshots/**/raw/
-snapshots/**/text/
-!snapshots/citizen-doge/us-federal-payments/raw/
-!snapshots/citizen-doge/us-federal-payments/text/
+snapshots/**/raw/*
+snapshots/**/text/*
+!snapshots/**/gao-20-574.*
+!snapshots/**/gao-18-263.*
+!snapshots/**/gao-improper-payments-2025.*
+!snapshots/**/gao-fraud-estimate-2024.*

@@ -1,6 +1,6 @@
 // Fetches and pins a cause's source snapshots. Run once, by hand; name the
 // cause's snapshot folder first (default: kyc):
-//   bun run fetch:snapshots citizen-doge/us-federal-payments
+//   bun run fetch:snapshots citizen-doge/worldwide
 //   bun run fetch:snapshots            (keeps snapshots already pinned)
 //   bun run fetch:snapshots --restore  (every cause: gets the texts that the repository only links to, onto this machine)
 //   bun run fetch:snapshots --force    (re-fetches everything; hashes and dates change)
@@ -153,39 +153,32 @@ const KYC: Target[] = [
 const page = (url: string, rights_status: string, note: string): Attempt[] => [{ url, kind: "html", rights_status, note }];
 const GAO = "Rights: GAO reports are works of the U.S. Government, 17 U.S.C. 105.";
 const GAO_KEPT = "gao.gov refuses automated readers, and the report is in the public domain";
-const CALIFORNIA = "Rights: a report of a California state agency, published for the public. No licence is stated on the page, so it is quoted and linked to, not copied.";
-/** One folder for each Quest. Official reports only, and none that names a private person as at fault. */
-const CITIZEN_DOGE: Record<string, Target[]> = {
-  "citizen-doge/us-federal-payments": [
-    { key: "gao-improper-payments-2025", title: "GAO-26-108694, Payment Integrity: Agencies' Estimated Improper Payments Increased to $186 Billion in Fiscal Year 2025", expect: ["GAO-26-108694", "What GAO Found"], copy_kept: GAO_KEPT, attempts: page("https://www.gao.gov/products/gao-26-108694", GOV, GAO) },
-    { key: "gao-fraud-estimate-2024", title: "GAO-24-105833, Fraud Risk Management: 2018-2022 Data Show Federal Government Loses an Estimated $233 Billion to $521 Billion Annually to Fraud", expect: ["GAO-24-105833", "What GAO Found"], copy_kept: GAO_KEPT, attempts: page("https://www.gao.gov/products/gao-24-105833", GOV, GAO) },
-  ],
-  "citizen-doge/us-ca-state-waste": [
-    { key: "ca-auditor-i2025-1", title: "California State Auditor, Report I2025-1: Investigations of Improper Activities by State Agencies and Employees", expect: ["I2025-1", "Recommendations"], attempts: page("https://www.auditor.ca.gov/reports/i2025-1/", "quote_only", CALIFORNIA) },
-  ],
-  "citizen-doge/us-or-portland-contracting": [
-    { key: "portland-hotline-2026-08", title: "Portland City Auditor, Fraud Hotline: Poor contract planning by City Operations resulted in waste and inefficiency (August 2026)", expect: ["Investigation Findings", "$650,000"], attempts: page("https://www.portland.gov/auditor/fraud-hotline/news/2026/8/19/poor-contract-planning-city-operations-resulted-waste-and", "quote_only", "Rights: the page carries a City of Portland copyright line, so it is quoted and linked to, not copied.") },
-  ],
-  "citizen-doge/us-ca-high-risk": [
-    { key: "ca-auditor-2025-601", title: "California State Auditor, Report 2025-601: State High-Risk Audit Program", expect: ["2025-601", "CalFresh"], attempts: page("https://www.auditor.ca.gov/reports/2025-601/", "quote_only", CALIFORNIA) },
-  ],
-  "citizen-doge/gb-benefit-fraud-error": [
-    {
-      key: "dwp-fraud-error-2026",
-      title: "UK Department for Work and Pensions, Fraud and error in the benefit system, financial year ending 2026 estimates",
-      expect: ["Open Government Licence", "FYE 2026"],
-      attempts: page("https://www.gov.uk/government/statistics/fraud-and-error-in-the-benefit-system-financial-year-ending-fye-2026-estimates/fraud-and-error-in-the-benefit-system-financial-year-ending-fye-2026-estimates", "open_license", "Rights: Open Government Licence v3.0, as the page states. Contains public sector information licensed under the Open Government Licence v3.0."),
-    },
-  ],
-};
-
-const DATA_LEAKS: Target[] = [
+const pdf = (url: string, rights_status: string, note: string): Attempt[] => [{ url, kind: "pdf", rights_status, note: `${note} ${PDF_NOTE}` }];
+const QUOTED = "Rights: quoted and linked to, not copied.";
+/** One folder for each Quest. Official sources only, and none that names a private person as at fault. */
+const KYC_WORLDWIDE: Target[] = [
+  { key: "gao-20-574", title: "GAO-20-574, Anti-Money Laundering: Opportunities Exist to Increase Law Enforcement Use of Bank Secrecy Act Reports, and Banks' Costs to Comply with the Act Varied (2020)", expect: ["GAO-20-574", "What GAO Found"], copy_kept: GAO_KEPT, attempts: page("https://www.gao.gov/products/gao-20-574", GOV, GAO) },
+  { key: "gao-18-263", title: "GAO-18-263, Bank Secrecy Act: Derisking along the Southwest Border Highlights Need for Regulators to Enhance Retrospective Reviews (2018)", expect: ["GAO-18-263", "What GAO Found"], copy_kept: GAO_KEPT, attempts: page("https://www.gao.gov/products/gao-18-263", GOV, GAO) },
+  { key: "gao-25-106500", title: "GAO-25-106500, Currency Transaction Reports (2024)", expect: ["167 million CTRs"], attempts: page("https://files.gao.gov/reports/GAO-25-106500/index.html", GOV, GAO) },
+  { key: "unodc-laundered-2011", title: "UN Office on Drugs and Crime, UNODC estimates that criminals may have laundered US$ 1.6 trillion in 2009 (2011)", expect: ["Less than 1 per cent"], attempts: page("https://www.unodc.org/unodc/en/press/releases/2011/October/unodc-estimates-that-criminals-may-have-laundered-usdollar-1.6-trillion-in-2009.html", "quote_only", QUOTED) },
+  { key: "eca-sr-2021-13", title: "European Court of Auditors, Special report 13/2021: EU efforts to fight money laundering in the banking sector", expect: ["institutional fragmentation"], attempts: page("https://op.europa.eu/webpub/eca/special-reports/fight-money-laundering-13-2021/en/index.html", "quote_only", QUOTED) },
+  { key: "eba-op-2016-07", title: "European Banking Authority, Opinion on customer due diligence measures for customers who are asylum seekers (EBA-Op-2016-07)", expect: ["asylum seekers", "EBA"], attempts: pdf("https://www.eba.europa.eu/sites/default/files/documents/10180/1359456/4d12c223-105f-4cf0-a533-a8dae1f6047e/EBA-Op-2016-07%20%28Opinion%20on%20Customer%20Due%20Diligence%20on%20Asylum%20Seekers%29.pdf", "quote_only", QUOTED) },
   { key: "gao-07-737", title: "GAO-07-737, Personal Information: Data Breaches Are Frequent, but Evidence of Resulting Identity Theft Is Limited; However, the Full Extent Is Unknown (2007)", expect: ["GAO-07-737", "24 largest"], attempts: page("https://www.gao.gov/assets/a262904.html", GOV, "Work of the U.S. Government, 17 U.S.C. 105.") },
-  { key: "bjs-breach-notices-2021", title: "US Bureau of Justice Statistics, Data Breach Notifications and Identity Theft, 2021", expect: ["NCJ 307824", "Nonvictims"], attempts: [{ url: "https://bjs.ojp.gov/document/dbnit21.pdf", kind: "pdf", rights_status: GOV, note: `Work of the U.S. Government, 17 U.S.C. 105. ${PDF_NOTE}` }] },
-  { key: "opc-idscan-2026", title: "Office of the Privacy Commissioner of Canada, investigation into a data breach involving stolen identification details (21 September 2026)", expect: ["IDScan.net", "opened an investigation"], attempts: page("https://www.priv.gc.ca/en/opc-news/news-and-announcements/2026/nr-c_260921/", "quote_only", "Rights: quoted and linked to, not copied.") },
+  { key: "opc-idscan-2026", title: "Office of the Privacy Commissioner of Canada, investigation into a data breach involving stolen identification details (21 September 2026)", expect: ["IDScan.net", "opened an investigation"], attempts: page("https://www.priv.gc.ca/en/opc-news/news-and-announcements/2026/nr-c_260921/", "quote_only", QUOTED) },
+];
+const WASTE_WORLDWIDE: Target[] = [
+  { key: "gao-improper-payments-2025", title: "GAO-26-108694, Payment Integrity: Agencies' Estimated Improper Payments Increased to $186 Billion in Fiscal Year 2025", expect: ["GAO-26-108694", "What GAO Found"], copy_kept: GAO_KEPT, attempts: page("https://www.gao.gov/products/gao-26-108694", GOV, GAO) },
+  { key: "gao-fraud-estimate-2024", title: "GAO-24-105833, Fraud Risk Management: 2018-2022 Data Show Federal Government Loses an Estimated $233 Billion to $521 Billion Annually to Fraud", expect: ["GAO-24-105833", "What GAO Found"], copy_kept: GAO_KEPT, attempts: page("https://www.gao.gov/products/gao-24-105833", GOV, GAO) },
+  { key: "gao-26-108505", title: "GAO-26-108505, 2026 annual report on duplication, overlap, fragmentation and cost savings", expect: ["610 open matters"], attempts: page("https://files.gao.gov/reports/GAO-26-108505/index.html", GOV, GAO) },
+  { key: "co-auditor-2550s", title: "Colorado Office of the State Auditor, 2550S: Status of Audit Recommendations Not Fully Implemented as of June 30, 2025", expect: ["2550S", "1,200"], attempts: pdf("https://content.leg.colorado.gov/sites/default/files/documents/audits/2550S_annual_report_status_of_audit_recommendations_not_fully_implemented_2025-accessible.pdf", "quote_only", QUOTED) },
+  { key: "toronto-follow-up-2026", title: "Toronto Auditor General, 2026 Consolidated Follow-up Report: Status of Outstanding Recommendations", expect: ["2026 Consolidated Follow-up Report"], attempts: pdf("https://www.toronto.ca/legdocs/mmis/2026/au/bgrd/backgroundfile-288920.pdf", "quote_only", QUOTED) },
+  { key: "oag-canada-2025", title: "Auditor General of Canada, Indigenous Services Canada has made unsatisfactory progress in improving critical First Nations programs (21 October 2025)", expect: ["34 recommendations"], attempts: page("https://www.canada.ca/en/auditor-general/media-room/mr-20251021-e-44728.html", "quote_only", QUOTED) },
+  { key: "nao-dwp-2026", title: "UK National Audit Office, Fraud and error in benefit expenditure: Report on Accounts of the Department for Work and Pensions, 2025-26", expect: ["38th year"], attempts: pdf("https://www.nao.org.uk/wp-content/uploads/2026/07/DWP-Report-on-Accounts-2025-26.pdf", "quote_only", QUOTED) },
+  { key: "za-scoag-2026", title: "South Africa, Standing Committee on the Auditor-General, report on the Auditor-General's Integrated Annual Report 2025/26 (4 December 2026)", expect: ["certificate of debt"], attempts: pdf("https://static.pmg.org.za/261211agsareport1.pdf", "quote_only", `${QUOTED} Published by the Parliamentary Monitoring Group.`) },
+  { key: "eca-annual-2024", title: "European Court of Auditors, 2024 EU audit in brief", expect: ["estimated level of error"], attempts: pdf("https://www.eca.europa.eu/ECAPublications/AR-2024-AIB/AR-2024-AIB_EN.pdf", "quote_only", QUOTED) },
 ];
 
-const CAUSES: Record<string, Target[]> = { kyc: KYC, "kyc/data-leaks": DATA_LEAKS, ...CITIZEN_DOGE };
+const CAUSES: Record<string, Target[]> = { kyc: KYC, "kyc/worldwide": KYC_WORLDWIDE, "citizen-doge/worldwide": WASTE_WORLDWIDE };
 if (process.argv.includes("--restore")) {
   let failed = 0;
   for (const plugin of Object.values(PLUGINS)) {

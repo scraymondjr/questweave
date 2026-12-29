@@ -33,7 +33,7 @@ const hub = Bun.spawn([BUN, "src/app/hub-main.ts", "--data", join(tmp, "hub"), "
 try {
   const first = await hub.stdout.getReader().read();
   const ready = JSON.parse(new TextDecoder().decode(first.value).split("\n")[0]!) as { url: string; hub: string; live: string[] };
-  check(`hub is up at ${ready.url} with ${ready.live.length} live quests: ${ready.live.join(", ")}`, ready.live.length === 3);
+  check(`hub is up at ${ready.url} with ${ready.live.length} live quests: ${ready.live.join(", ")}`, ready.live.length === 2);
   const codes = await Promise.all(names.map(async (name) => {
     const child = Bun.spawn([BUN, "src/node/worker-main.ts", "--url", ready.url, "--hub", ready.hub, "--key", join(tmp, `${name}.key`), "--name", name, "--max-calls", "400", "--max-usd", "10", "--idle", "25", "--poll", "500", "--sources", sources, "--", BUN, "scripts/stub-model.ts", "good", "--cost", "0.01"], { cwd: ROOT, stdout: "pipe", stderr: "inherit" });
     const out = (await new Response(child.stdout).text()).trim().split("\n");
@@ -44,7 +44,7 @@ try {
   const page = await (await fetch(ready.url)).text();
   const answered = [...page.matchAll(/Answered <b>(\d+) of (\d+)</g)].map((m) => [Number(m[1]), Number(m[2])]);
   const asked = ready.live.map((key) => PLUGINS[key]!.config.templates!.length);
-  check(`every question of the live quests is answered, with no test written by a person: ${answered.map(([a, b]) => `${a}/${b}`).join(", ")}`, answered.length === 3 && answered.every(([a, b], i) => a === b && b === asked[i]));
+  check(`every question of the live quests is answered, with no test written by a person: ${answered.map(([a, b]) => `${a}/${b}`).join(", ")}`, answered.length === 2 && answered.every(([a, b], i) => a === b && b === asked[i]));
   const claims = await (await fetch(`${ready.url}/v1/claims`)).text();
   check("the hub does not give out readings that may come back as tests", !claims.includes('"status":"verified"'));
   const keep = Number(flags(process.argv.slice(2)).keep ?? 0);

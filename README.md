@@ -78,7 +78,7 @@ The full command list is in [AGENTS.md](AGENTS.md).
 - Pinned source snapshots, deterministic checks, blind review by other people, seeded claims, readings of what a passage says with a four-question review, and separate work and review scores computed from the log.
 - An allow-list that ties keys to pseudonymous people, and operator commands to pause, suspend, reinstate and record appeals.
 - Signed bundle export and import, with each reviewer's signed answer, and a standalone bundle verifier ([tools/verify-bundle.mjs](tools/verify-bundle.mjs)).
-- Two Quest lines, [KYC and privacy and CitizenDOGE](docs/QUESTS.md), with at most three Quests live at a time and the rest waiting. Also a longer KYC report plug-in, partly built, and a small `fixture`.
+- Two Quest lines, [KYC and privacy and CitizenDOGE](docs/QUESTS.md), each with one large goal and one worldwide Quest live. Also a longer KYC report plug-in, partly built, and a small `fixture`.
 - A [website](src/site/site.ts) served by the hub, sign-up through a public issue, and request limits, for a hub that others can reach.
 
 Not there yet:

@@ -1,0 +1,237 @@
+Skip to main content
+U.S. Government Accountability Office
+Menu
+Reports & Testimonies
+Reports & Testimonies
+Recommendations Database
+Month in Review
+Order Copies
+Restricted Reports
+View Topics
+View Agencies
+Bid Protests & Appropriations Law
+Bid Protests & Appropriations Law
+Bid Protests
+Appropriations Law
+Federal Vacancies Reform Act
+Congressional Review Act
+Other Legal
+About
+About
+What GAO Does
+U.S. Comptroller General
+Careers
+Contact Us
+For Congress
+Press Center
+Careers
+Blog
+Breadcrumb
+Home
+Reports & Testimonies
+Bank Secrecy Act: Derisking Along The Southwest Border Highlights Need For Regulators To Enhance Retrospective Reviews
+Bank Secrecy Act: Derisking along the Southwest Border Highlights Need for Regulators to Enhance Retrospective Reviews
+GAO-18-263 Published: Feb 26, 2018. Publicly Released: Feb 26, 2018.
+Jump To:
+Jump To
+Elder Abuse
+Services for Older Adults
+State and Local-Level Drivers and Trends
+State and Local Fiscal Projections
+Federal Borrowing
+Managing the Debt
+Summary of Funding Provisions
+Summary of FYs 2022-2024 Funds
+Status of FYs 2022-2024 Funds
+Implementation of FYs 2022-2023 Projects
+Previous Tracking the Funds Reports
+Auditing the Government's Books
+Unpacking the Financial Report
+Highlights
+Recommendations
+Background
+About This Work
+About This Work
+Topics
+Trends
+About the Center
+Why It's High Risk
+What Remains To Be Done
+Key Reports
+Newest COVID-Related Reports
+AI at GAO
+Flood Insurance
+Past Pandemic-Related Reports
+CARES Act Oversight Reports
+All COVID-19 Reports
+Report Suspected Fraud
+Subjects
+How to Get Notified
+Past Reports
+Public Health Threats
+Explore the FY 2022 and 2023 Funds
+Status of FY22 Projects
+Lessons Learned
+Agency Reports
+Recent Reports
+Recommendations
+Supplemental Material
+Full Report
+Additional Data
+View Decision
+Downloads
+Previously Identified Actions
+Related Pages
+Associated Agencies
+Tough Choices and Opportunities Ahead
+Americas Fiscal Future Key Areas
+Retirement Security Key Areas
+Current List
+About The High Risk List
+Area Ratings
+Previous High Risk Products
+Search Federal Vacancies
+Past Federal Vacancies
+Violation Letters
+About the Yellow Book
+Related Resources
+Comment Letters
+Related Publications
+Contacts and Resources
+Types of Changes
+Listing of Key Changes
+Major Issues Facing the Nation
+Meeting Strategic Challenges
+Additional Resources
+About the Green Book
+Resources
+Advisory Council
+Mission Teams
+Operations and Staff Offices
+Organization Chart
+Why a Career at GAO?
+Am I Qualified?
+Company Culture
+Reasonable Accommodations
+Video Gallery
+Paid Internships
+Student Volunteers
+Professional Development Program
+Advancement
+Executive Candidate Program
+Summer Associates
+Externships
+Benefits
+Strategy
+Use Cases
+Contacts
+Priority Open Recommendation Letters
+Key Resources
+Major Issues
+Downloadable Resources
+How Could Federal Debt Affect You?
+GAO Contacts
+Drivers
+Yellow Book Technical Assistance
+Interest
+Sustainability
+What Needs to Be Done?
+Technology Assessments
+Science & Tech Spotlights
+Artificial Intelligence (AI)-Related Reports
+Performance Audits
+Blogs
+Multimedia
+Podcasts
+Videos
+Career Highlights
+Tribute Videos & Statements
+Testimonies
+Presentations
+Forums & Roundtables
+Skip to Highlights
+Highlights
+What GAO Found
+“Derisking” is the practice of banks limiting certain services or ending their relationships with customers to, among other things, avoid perceived regulatory concerns about facilitating money laundering. The Southwest border region is a high-risk area for money laundering activity, in part, because of a high volume of cash and cross-border transactions, according to bank representatives and others. These types of transactions may create challenges for Southwest border banks in complying with Bank Secrecy Act/anti-money laundering (BSA/AML) requirements because they can lead to more intensive account monitoring and investigation of suspicious activity. GAO found that, in 2016, bank branches in the Southwest border region filed 2-1/2 times as many reports identifying potential money laundering or other suspicious activity (Suspicious Activity Reports), on average, as bank branches in other high-risk counties outside the region (see figure).
+Average Number of Suspicious Activity Reports Filed, 2016.
+According to GAO's survey, an estimated 80 percent (+/- 11 percent margin of error) of Southwest border banks terminated accounts for BSA/AML risk reasons. Further, according to the survey, an estimated 80 percent (+/- 11) limited or did not offer accounts to customers that are considered high risk for money laundering because the customers drew heightened regulatory oversight—behavior that could indicate derisking. Counties in the Southwest border region have been losing bank branches since 2012, similar to national and regional trends. Nationally, GAO's econometric analysis generally found that counties that were urban, younger, had higher income or had higher money laundering-related risk were more likely to lose branches. Money laundering-related risks were likely to have been relatively more important drivers of branch closures in the Southwest border region.
+Regulators have not fully assessed the BSA/AML factors influencing banks to derisk. Executive orders and legislation task the Department of the Treasury's Financial Crimes Enforcement Network (FinCEN) and the federal banking regulators with reviewing existing regulations through retrospective reviews to determine whether they should be retained or amended, among other things. FinCEN and federal banking regulators have conducted retrospective reviews of parts of BSA/AML regulations. The reviews, however, have not evaluated how banks' BSA/AML regulatory concerns may influence them to derisk or close branches. GAO's findings indicate that banks do consider BSA/AML regulatory concerns in providing services. Without assessing the full range of BSA/AML factors that may be influencing banks to derisk or close branches, FinCEN, the federal banking regulators, and Congress do not have the information needed to determine if BSA/AML regulations and their implementation can be made more effective or less burdensome.
+Why GAO Did This Study
+Some Southwest border residents and businesses have reported difficulties accessing banking services in the region. GAO was asked to review if Southwest border residents and businesses were losing access to banking services because of derisking and branch closures.
+This report (1) describes the types of heightened BSA/AML compliance risks that Southwest border banks may face and the BSA/AML compliance challenges they may experience; (2) determines the extent to which banks have terminated accounts and closed branches in the region and the reasons for any terminations and closures; and (3) evaluates how regulators have assessed and responded to concerns about derisking in the region and elsewhere, and how effective their efforts have been; among other objectives. GAO surveyed a nationally representative sample of 406 banks, which included the 115 banks that operate in the Southwest border region; analyzed Suspicious Activity Report filings; developed an econometric model on the drivers of branch closures; and interviewed banks that operate in the region.
+Recommendations
+GAO recommends that FinCEN and the federal banking regulators conduct a retrospective review of BSA regulations and their implementation for banks. The review should focus on how banks' regulatory concerns may be influencing their willingness to provide services. The federal banking regulators agreed to the recommendation. FinCEN did not provide written comments.
+Recommendations for Executive Action
+Agency Affected
+Recommendation
+Status
+Financial Crimes Enforcement Network
+Priority Rec.
+The Director of FinCEN should jointly conduct a retrospective review of BSA/AML regulations and their implementation for banks with Federal Deposit Insurance Corporation (FDIC), the Federal Reserve, and Office of the Comptroller of the Currency (OCC). This review should focus on how banks' regulatory concerns may be influencing their willingness to provide services. In conducting the review, the FDIC, the Federal Reserve, OCC, and FinCEN should take steps, as appropriate, to revise the BSA regulations or the way they are being implemented to help ensure that BSA/AML regulatory objectives are being met in the most effective and least burdensome way. (Recommendation 1)
+Closed – Implemented
+FinCEN identified several actions it took that it believes are responsive to our recommendation. In 2018, FinCEN convened a working group with the Federal Reserve, OCC, FDIC, the National Credit Union Administration, and the Office of Terrorism and Financial Intelligence to identify ways to improve the efficiency and effectiveness of BSA/AML regulations, supervision, and examinations. FinCEN staff cited several recent interagency joint statements that resulted from the activities of the working group as examples of the working group's outcomes. The first, issued in October 2018, clarified the permissibility of sharing BSA resources among institutions with lower risk profiles to increase efficiency and reduce burden. The second, issued in December 2018, encouraged innovative industry approaches by banks to enhance the efficiency and effectiveness of their BSA/AML compliance programs. The third, issued in July 2019, highlighted that the extent of examination activities necessary to evaluate a bank's BSA/AML compliance program generally depends on the risk profile of the bank and the quality of processes implemented by the bank to identify, measure, monitor, and control risk and to report potential money laundering, terrorist financing, and other illicit financial activity. In April 2020, the Federal Financial Institutions Examination Council, of which FinCEN is a member, issued revisions to the BSA/AML examination manual to enhance the risk-focused approach to BSA/AML supervision. Finally, FinCEN conducted the BSA Value Project. A key objective of the project is to provide a comprehensive and quantitative understanding of the broad value of BSA reporting and other BSA information. The results will be used to make use of BSA data more effective and its collection of BSA data more efficient and to assess how potential regulatory and compliance changes being considered with its government partners will affect BSA reporting. Taken together, these actions meet the intent of our recommendation that FinCEN jointly conduct a retrospective review of BSA/AML regulations and their implementation for banks with OCC, the Federal Reserve, and FDIC, including how banks' regulatory concerns may be influencing their willingness to provide services. Further, we believe the outcomes of these actions are consistent with our recommendation that the results of this review be used to revise the BSA regulations or the way they are being implemented to help ensure that BSA/AML regulatory objectives are being met in the most effective and least burdensome way.
+Federal Deposit Insurance Corporation
+Priority Rec.
+The Chairman of FDIC should jointly conduct a retrospective review of BSA/AML regulations and their implementation for banks with the Federal Reserve, OCC, and FinCEN. This review should focus on how banks' regulatory concerns may be influencing their willingness to provide services. In conducting the review, FDIC, the Federal Reserve, OCC, and FinCEN should take steps, as appropriate, to revise the BSA regulations or the way they are being implemented to help ensure that BSA/AML regulatory objectives are being met in the most effective and least burdensome way. (Recommendation 2)
+Closed – Implemented
+FDIC identified several actions it took that it believes are responsive to our recommendation. In 2018, FDIC convened a working group with the Federal Reserve, OCC, FinCEN, the National Credit Union Administration, and the Office of Terrorism and Financial Intelligence to identify ways to improve the efficiency and effectiveness of BSA/AML regulations, supervision, and examinations. FDIC staff cited several recent interagency joint statements that resulted from the activities of the working group as examples of the working group's outcomes. The first, issued in October 2018, clarified the permissibility of sharing BSA resources among institutions with lower risk profiles to increase efficiency and reduce burden. The second, issued in December 2018, encouraged innovative industry approaches by banks to enhance the efficiency and effectiveness of their BSA/AML compliance programs. The third, issued in July 2019, highlighted that the extent of examination activities necessary to evaluate a bank's BSA/AML compliance program generally depends on the risk profile of the bank and the quality of processes implemented by the bank to identify, measure, monitor, and control risk and to report potential money laundering, terrorist financing, and other illicit financial activity. Additionally, in February 2019, FDIC implemented a new examination tool intended to better define complexity within depository institutions for more efficient staffing assignments, and to improve the examination process. In April 2020, the Federal Financial Institutions Examination Council, of which FDIC is a member, issued revisions to the BSA/AML examination manual to enhance the risk-focused approach to BSA/AML supervision. Finally, FDIC participated in FinCEN's BSA Value Project as a regulatory stakeholder. A key objective is to provide a comprehensive and quantitative understanding of the broad value of BSA reporting and other BSA information. The results will be used to make use of BSA data more effective and its collection of BSA data more efficient and to assess how potential regulatory and compliance changes being considered with its government partners will affect BSA reporting. Taken together, these actions meet the intent of our recommendation that FDIC jointly conduct a retrospective review of BSA/AML regulations and their implementation for banks with OCC, the Federal Reserve, and FinCEN, including how banks' regulatory concerns may be influencing their willingness to provide services. Further, we believe the outcomes of these actions are consistent with our recommendation that the results of this review be used to revise the BSA regulations or the way they are being implemented to help ensure that BSA/AML regulatory objectives are being met in the most effective and least burdensome way.
+Federal Reserve System
+Priority Rec.
+The Chair of the Federal Reserve should jointly conduct a retrospective review of BSA/AML regulations and their implementation for banks with FDIC, OCC, and FinCEN. This review should focus on how banks' regulatory concerns may be influencing their willingness to provide services. In conducting the review, FDIC, the Federal Reserve, OCC, and FinCEN should take steps, as appropriate, to revise the BSA regulations or the way they are being implemented to help ensure that BSA/AML regulatory objectives are being met in the most effective and least burdensome way. (Recommendation 3)
+Closed – Implemented
+The Federal Reserve identified several actions it took that it believes are responsive to our recommendation. In 2018, the Federal Reserve convened a working group with FDIC, OCC, FinCEN, the National Credit Union Administration, and the Office of Terrorism and Financial Intelligence to identify ways to improve the efficiency and effectiveness of BSA/AML regulations, supervision, and examinations. Federal Reserve staff cited several recent interagency joint statements that resulted from the activities of the working group as examples of the working group's outcomes. The first, issued in October 2018, clarified the permissibility of sharing BSA resources among institutions with lower risk profiles to increase efficiency and reduce burden. The second, issued in December 2018, encouraged innovative industry approaches by banks to enhance the efficiency and effectiveness of their BSA/AML compliance programs. The third, issued in July 2019, highlighted that the extent of examination activities necessary to evaluate a bank's BSA/AML compliance program generally depends on the risk profile of the bank and the quality of processes implemented by the bank to identify, measure, monitor, and control risk and to report potential money laundering, terrorist financing, and other illicit financial activity. Additionally, in April 2020, the Federal Financial Institutions Examination Council, of which the Federal Reserve is a member, issued revisions to the BSA/AML examination manual to enhance the risk-focused approach to BSA/AML supervision. Finally, the Federal Reserve participated in FinCEN's BSA Value Project as a regulatory stakeholder. A key objective is to provide a comprehensive and quantitative understanding of the broad value of BSA reporting and other BSA information. The results will be used to make use of BSA data more effective and its collection of BSA data more efficient and to assess how potential regulatory and compliance changes being considered with its government partners will affect BSA reporting. Taken together, these actions meet the intent of our recommendation that the Federal Reserve jointly conduct a retrospective review of BSA/AML regulations and their implementation for banks with FDIC, OCC and FinCEN, including how banks' regulatory concerns may be influencing their willingness to provide services. Further, we believe the outcomes of these actions are consistent with our recommendation that the results of this review be used to revise the BSA regulations or the way they are being implemented to help ensure that BSA/AML regulatory objectives are being met in the most effective and least burdensome way.
+Office of the Comptroller of the Currency
+The Comptroller of the Currency should jointly conduct a retrospective review of BSA/AML regulations and their implementation for banks with FDIC, the Federal Reserve, and FinCEN. This review should focus on how banks' regulatory concerns may be influencing their willingness to provide services. In conducting the review, FDIC, the Federal Reserve, OCC and FinCEN should take steps, as appropriate, to revise the BSA regulations or the way they are being implemented to help ensure that BSA/AML regulatory objectives are being met in the most effective and least burdensome way. (Recommendation 4)
+Closed – Implemented
+OCC identified several actions it took that it believes are responsive to our recommendation. In 2018, OCC convened a working group with the Federal Reserve, FDIC, FinCEN, the National Credit Union Administration, and the Office of Terrorism and Financial Intelligence to identify ways to improve the efficiency and effectiveness of BSA/AML regulations, supervision, and examinations. OCC staff cited several recent interagency joint statements that resulted from the activities of the working group as examples of the working group's outcomes. The first, issued in October 2018, clarified the permissibility of sharing BSA resources among institutions with lower risk profiles to increase efficiency and reduce burden. The second, issued in December 2018, encouraged innovative industry approaches by banks to enhance the efficiency and effectiveness of their BSA/AML compliance programs. The third, issued in July 2019, highlighted that the extent of examination activities necessary to evaluate a bank's BSA/AML compliance program generally depends on the risk profile of the bank and the quality of processes implemented by the bank to identify, measure, monitor, and control risk and to report potential money laundering, terrorist financing, and other illicit financial activity. Additionally, in April 2020, the Federal Financial Institutions Examination Council, of which OCC is a member, issued revisions to the BSA/AML examination manual to enhance the risk-focused approach to BSA/AML supervision. Finally, OCC participated in FinCEN's BSA Value Project as a regulatory stakeholder. A key objective is to provide a comprehensive and quantitative understanding of the broad value of BSA reporting and other BSA information. The results will be used to make use of BSA data more effective and its collection of BSA data more efficient and to assess how potential regulatory and compliance changes being considered with its government partners will affect BSA reporting. Taken together, these actions meet the intent of our recommendation that OCC jointly conduct a retrospective review of BSA/AML regulations and their implementation for banks with FDIC, the Federal Reserve, and FinCEN, including how banks' regulatory concerns may be influencing their willingness to provide services. Further, we believe the outcomes of these actions are consistent with our recommendation that the results of this review be used to revise the BSA regulations or the way they are being implemented to help ensure that BSA/AML regulatory objectives are being met in the most effective and least burdensome way.
+Full Report
+Highlights Page
+(1 page)
+Full Report
+(117 pages)
+Accessible PDF
+(131 pages)
+GAO Contacts
+Lawrance L. Evans, Jr.
+Managing Director
+Applied Research and Methods
+evansl@gao.gov
+Media Inquiries
+Sarah Kaczmarek
+Managing Director
+Office of Public Affairs
+media@gao.gov
+Public Inquiries
+Contact Us
+Topics
+Financial Markets and Institutions
+AccountsAnti-money launderingBank secrecyBankingBanking servicesFederal deposit insuranceFinancial institutionsFinancial regulatorsSuspicious activitiesCompliance
+Multimedia
+Blog Post
+What Are You Doing this Pi Day?
+Wednesday, March 14, 2018
+Hanging out with us on 3/14? Sweet! How do you like to eat your pie? Crust-first? With whipped cream...
+Blog Post
+Banking at the Border, Money Laundering, and “Derisking”
+Tuesday, June 12, 2018
+Banks are an important line of defense for fighting financial crimes. Banks and other financial...
+Receive GAO Updates
+Stay informed as we add new reports & testimonies.
+U.S. Government Accountability Office
+Footer menu
+Column 1
+Press Center
+Contact Us
+Inspector General
+Restricted Reports
+Column 2
+Copyright & Terms of Use
+Privacy Policy
+Accessibility
+Sitemap
+Column 3
+FOIA Requests
+Scam Alerts
+No FEAR Act Data
+Health Care Advisory Committees
+v4.3.9.2

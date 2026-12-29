@@ -2,7 +2,9 @@ node_modules
 .git
 .worktrees
 # The hub reads these where they were published; see .gitignore.
-snapshots/**/raw
-snapshots/**/text
-!snapshots/citizen-doge/us-federal-payments/text
-!snapshots/citizen-doge/us-federal-payments/raw
+snapshots/**/raw/*
+snapshots/**/text/*
+!snapshots/**/gao-20-574.*
+!snapshots/**/gao-18-263.*
+!snapshots/**/gao-improper-payments-2025.*
+!snapshots/**/gao-fraud-estimate-2024.*

@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { Hub, REFUSED_PER_MINUTE, REQUESTS_PER_MINUTE, serveHub } from "../src/api/index.ts";
-import { Board, LIVE_QUESTS, QUIET_MS, RETRY_MS } from "../src/app/board.ts";
+import { Board, QUIET_MS, RETRY_MS } from "../src/app/board.ts";
 import { ROOT } from "../src/app/engine.ts";
 import { KEYS_EACH, loadEnrolment, readSignUps } from "../src/app/enrol.ts";
 import { lineUp } from "../src/app/quests.ts";
@@ -23,17 +23,16 @@ afterAll(() => rmSync(tmp, { recursive: true }));
 const line = lineUp(Object.values(QUEST_LINES));
 const ready = line.filter((quest) => quest.plugin);
 
-test("every ready Quest has a verified source for each question, no line takes every place, and they reach beyond one country and one level", () => {
-  expect(ready.length).toBeGreaterThan(LIVE_QUESTS);
+test("every ready Quest has a verified source for each question, no line takes every place, and nothing small is live", () => {
+  // One large Quest for each line; what follows it is listed but not worked on yet.
+  expect(ready.map((quest) => quest.key)).toEqual(["kyc-worldwide", "public-waste-worldwide"]);
   for (const { plugin, goal } of ready) {
     expect(goal).toBeTruthy();
     expect(plugin!.config.deliverables[0]!.doneCondition).toContain(goal!);
     const { snapshots } = readManifest(join(ROOT, plugin!.snapshots));
     for (const template of plugin!.config.templates!) expect(snapshots.map((s) => s.key)).toContain(template.source);
   }
-  expect(new Set(ready.slice(0, LIVE_QUESTS).map((quest) => quest.line)).size).toBe(Object.keys(QUEST_LINES).length);
-  expect(new Set(ready.map((quest) => quest.level)).size).toBeGreaterThan(2);
-  expect(ready.some((quest) => !quest.place.includes("United States"))).toBe(true);
+  expect(new Set(ready.map((quest) => quest.line)).size).toBe(Object.keys(QUEST_LINES).length);
 });
 
 test("tests made from each real source pass the checkers, and a false one differs from its quote in one fact", () => {
