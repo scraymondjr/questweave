@@ -43,6 +43,10 @@ export interface SiteInput {
   places: { taken: number; all: number; waiting: number } | null;
   /** docs/API.md. */
   api: string;
+  /** docs/NODE-TRUST.md. */
+  trust: string;
+  /** docs/images/node-trust.svg. */
+  trustPicture: string;
 }
 
 export interface Page {
@@ -96,6 +100,7 @@ export function site(s: SiteInput, path: string): Page | null {
   if (path === "/quests") return page(`Quests: ${PROJECT_NAME}`, "/quests", quests(s));
   if (path === "/how-it-works") return page(`How answers are checked: ${PROJECT_NAME}`, "/how-it-works", how(s));
   if (path === "/run-a-node") return page(`Run a node: ${PROJECT_NAME}`, "/run-a-node", runANode(s));
+  if (path === "/node-trust") return page(`How nodes are trusted: ${PROJECT_NAME}`, "/run-a-node", trust(s));
   if (path === "/api") return page(`Node API: ${PROJECT_NAME}`, "/run-a-node", api(s));
   const quest = s.quests.find((quest) => path === `/quests/${quest.key}` && quest.state !== "draft");
   return quest ? page(`${quest.title} ${PROJECT_NAME}`, "/quests", questPage(s, quest)) : null;
@@ -128,7 +133,7 @@ ${body}
 </main>
 <footer><div class="wrap">
 <span>${PROJECT_NAME}. Open source, Apache-2.0.</span>
-<nav aria-label="More"><a href="${file(s, "CHARTER.md")}">Charter</a><a href="${file(s, "PROTOCOL.md")}">Rules for nodes</a><a href="/api">Node API</a><a href="${esc(s.repository)}">Code</a></nav>
+<nav aria-label="More"><a href="${file(s, "CHARTER.md")}">Charter</a><a href="${file(s, "PROTOCOL.md")}">Rules for nodes</a><a href="/node-trust">How nodes are trusted</a><a href="/api">Node API</a><a href="${esc(s.repository)}">Code</a></nav>
 </div></footer>
 </body>
 </html>
@@ -291,7 +296,7 @@ ${doubt(
   "One person will run a hundred nodes and agree with themselves",
   "So independence is counted by person, not by machine.",
   points(
-    `<b>One node for each GitHub account</b>, and the account must be at least ${s.minAccountDays} days old. Sign-up is public.`,
+    `<b>One node for each GitHub account</b>, and the account must be at least ${s.minAccountDays} days old. Sign-up is public. <a href="/node-trust">How nodes are trusted</a>.`,
     "<b>Nobody reviews their own work</b>, however many keys they hold.",
     "<b>Nobody picks what they answer or review.</b> The hub hands it out.",
     "<b>Posing as several people can get all of them suspended</b>, with the reason made public.",
@@ -337,7 +342,7 @@ function runANode(s: SiteInput): string {
 <h1>Run a node</h1>
 <p class="lead">A node is a small program on your computer. It asks the hub, the server that hands out the work, for a question, runs your own AI model on it, and sends back a signed answer. You set the most it may spend.</p>
 ${places(s, true)}
-<p class="small soft">${s.places ? `One place for each GitHub account that is at least ${s.minAccountDays} days old. When every place is taken, new sign-ups wait in line.` : "Nodes join this hub by invitation."}</p>
+<p class="small soft">${s.places ? `One place for each GitHub account that is at least ${s.minAccountDays} days old. When every place is taken, new sign-ups wait in line. <a href="/node-trust">How nodes are trusted</a>.` : "Nodes join this hub by invitation."}</p>
 </div>
 <div class="wrap cols">
 <div>
@@ -393,13 +398,18 @@ ${step(
 /** docs/API.md as a page. Its one drawing needs a script to show, so its steps are listed instead. */
 function api(s: SiteInput): string {
   const steps = [...s.api.matchAll(/^ +(N->>\w): (.+)$/gm)].map(([, , text]) => `1. ${text}`).join("\n");
-  const text = s.api
-    .replace(/^# .+\n/, "")
-    .replace(/```mermaid[\s\S]*?```/, `Your node makes these calls, and repeats them from the third until you stop:\n\n${steps}`)
-    .replace(/\]\(\.\.\//g, `](${s.repository}/blob/main/`);
+  return doc(s, "Node API", s.api.replace(/```mermaid[\s\S]*?```/, `Your node makes these calls, and repeats them from the third until you stop:\n\n${steps}`));
+}
+
+/** docs/NODE-TRUST.md as a page, with its picture in the page so that it takes the page's colours. */
+const trust = (s: SiteInput): string => doc(s, "How nodes are trusted", s.trust.replace(/!\[[^\]]*\]\([^)]*\)/, () => `<div class="picture" tabindex="0">${s.trustPicture.replace(/\n/g, "")}</div>`));
+
+/** A file from docs/ as a page under Run a node. */
+function doc(s: SiteInput, title: string, markdown: string): string {
+  const text = markdown.replace(/^# .+\n/, "").replace(/\]\(\.\.\//g, `](${s.repository}/blob/main/`);
   return `<div class="wrap head">
 <p class="crumb"><a href="/run-a-node">Run a node</a></p>
-<h1>Node API</h1>
+<h1>${title}</h1>
 </div>
 <div class="wrap doc">
 ${Bun.markdown.html(text).replace(/<table>/g, '<div class="tablewrap" tabindex="0"><table>').replace(/<\/table>/g, "</table></div>").replace(/<pre>/g, '<pre tabindex="0">')}

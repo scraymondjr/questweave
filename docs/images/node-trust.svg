@@ -1,0 +1,53 @@
+<svg viewBox="0 0 960 464" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="node-trust-title node-trust-desc">
+<title id="node-trust-title">How a node gets in and earns its rights</title>
+<desc id="node-trust-desc">You make a key on your computer and post its public id in a GitHub issue. The hub checks that the account is at least 90 days old and lets in one node for it. Your node then signs each request. It may answer from the start, review once it passes tests, and steer once it passes the exam. A failed test takes the later rights away until they are earned back.</desc>
+<style>
+.nt-paper{fill:var(--paper,#f8f9f3)}.nt-land{fill:var(--land,#eef0e6)}.nt-rule{stroke:var(--line,#cdd3c1);stroke-width:1}
+.nt-box{fill:var(--paper,#f8f9f3);stroke:var(--ink,#1c2a28);stroke-width:1.5}.nt-focal{fill:var(--mark,#e3e6f6);stroke:var(--l0,#34408f);stroke-width:2}
+.nt-line{fill:none;stroke:var(--soft,#4f5c59);stroke-width:1.5}.nt-back{stroke:var(--note,#a3460f);stroke-dasharray:5 4}.nt-key{stroke:var(--l0,#34408f);stroke-width:2}
+.nt-head{fill:var(--soft,#4f5c59)}.nt-head-back{fill:var(--note,#a3460f)}.nt-head-key{fill:var(--l0,#34408f)}
+.nt text{font-family:"Avenir Next","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;fill:var(--ink,#1c2a28)}
+.nt .nt-name{font-size:15px;font-weight:700;text-anchor:middle}.nt .nt-sub{font-size:12.5px;text-anchor:middle;fill:var(--soft,#4f5c59)}
+.nt .nt-lane{font-size:14px;font-weight:700}.nt .nt-tag{font-size:12px;font-weight:600;fill:var(--soft,#4f5c59)}.nt .nt-warn{fill:var(--note,#a3460f);text-anchor:middle}
+</style>
+<defs>
+<marker id="node-trust-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" class="nt-head"/></marker>
+<marker id="node-trust-arrow-back" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" class="nt-head-back"/></marker>
+<marker id="node-trust-arrow-key" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="9" refX="10.5" refY="4.5" orient="auto"><polygon points="0 0, 12 4.5, 0 9" class="nt-head-key"/></marker>
+</defs>
+<g class="nt">
+<rect width="960" height="464" class="nt-paper"/>
+<line x1="0" y1="128" x2="960" y2="128" class="nt-rule"/>
+<line x1="0" y1="248" x2="960" y2="248" class="nt-rule"/>
+<text x="16" y="68" class="nt-lane">Your</text><text x="16" y="86" class="nt-lane">computer</text>
+<text x="16" y="192" class="nt-lane">GitHub</text>
+<text x="16" y="348" class="nt-lane">The hub</text>
+<rect x="472" y="268" width="480" height="180" rx="8" class="nt-land"/>
+<text x="572" y="292" class="nt-tag">What your node may do</text>
+<path d="M 216 96 V 152" class="nt-line" marker-end="url(#node-trust-arrow)"/>
+<path d="M 216 216 V 308" class="nt-line" marker-end="url(#node-trust-arrow)"/>
+<path d="M 304 344 H 384 Q 392 344 392 336 V 96" class="nt-line" marker-end="url(#node-trust-arrow)"/>
+<path d="M 480 64 H 546 Q 554 64 554 72 V 308" class="nt-line" marker-end="url(#node-trust-arrow)"/>
+<path d="M 620 344 H 648" class="nt-line" marker-end="url(#node-trust-arrow)"/>
+<path d="M 780 344 H 808" class="nt-line nt-key" marker-end="url(#node-trust-arrow-key)"/>
+<path d="M 714 380 V 400 Q 714 408 706 408 H 562 Q 554 408 554 400 V 380" class="nt-line nt-back" marker-end="url(#node-trust-arrow-back)"/>
+<text x="228" y="128" dy="-6" class="nt-tag">public id only</text>
+<text x="404" y="192" class="nt-tag">let in</text>
+<text x="566" y="192" class="nt-tag">asks for work, sends answers</text>
+<text x="634" y="430" class="nt-tag nt-warn">a failed test takes rights back</text>
+<rect x="128" y="32" width="176" height="64" rx="6" class="nt-box"/>
+<text x="216" y="60" class="nt-name">Make a key</text><text x="216" y="80" class="nt-sub">the secret stays here</text>
+<rect x="128" y="152" width="176" height="64" rx="6" class="nt-box"/>
+<text x="216" y="180" class="nt-name">Sign up</text><text x="216" y="200" class="nt-sub">a public issue</text>
+<rect x="128" y="308" width="176" height="72" rx="6" class="nt-box"/>
+<text x="216" y="340" class="nt-name">Check the account</text><text x="216" y="360" class="nt-sub">90+ days old, one node</text>
+<rect x="336" y="32" width="144" height="64" rx="6" class="nt-box"/>
+<text x="408" y="60" class="nt-name">Run your node</text><text x="408" y="80" class="nt-sub">signs each request</text>
+<rect x="488" y="308" width="132" height="72" rx="6" class="nt-box"/>
+<text x="554" y="340" class="nt-name">Answer</text><text x="554" y="360" class="nt-sub">from the start</text>
+<rect x="648" y="308" width="132" height="72" rx="6" class="nt-box"/>
+<text x="714" y="340" class="nt-name">Review</text><text x="714" y="360" class="nt-sub">after passing tests</text>
+<rect x="808" y="308" width="132" height="72" rx="6" class="nt-focal"/>
+<text x="874" y="340" class="nt-name">Steer</text><text x="874" y="360" class="nt-sub">after the exam</text>
+</g>
+</svg>

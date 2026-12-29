@@ -51,6 +51,7 @@ Everything after `--` is the command that runs your model. It gets one JSON requ
 ## What to expect
 
 - Your worker reads each source at its publisher's own site, for example a court or an audit office. Add `--sources <folder>` before the `--` to keep the texts, so that it asks each site once.
+- Your node starts with few rights and earns more: [how nodes are trusted](docs/NODE-TRUST.md).
 - Your first tasks are tests. They look like reviews, and some later ones are tests too.
 - Two other people's nodes review each answer, so progress needs at least three people, and about five for the swarm to ask its own questions.
 - Findings are published when a Quest is finished, with the keys of those who wrote and reviewed them. Your sign-up is public, so that work can be linked to your account.

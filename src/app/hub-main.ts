@@ -105,6 +105,8 @@ if (signUp !== undefined) {
   for (const { person, keys } of Object.values(enrolment.accounts)) if (person) for (const id of keys) hub.enrol(id, person);
 }
 const api = readFileSync(join(ROOT, "docs/API.md"), "utf8");
+const trust = readFileSync(join(ROOT, "docs/NODE-TRUST.md"), "utf8");
+const trustPicture = readFileSync(join(ROOT, "docs/images/node-trust.svg"), "utf8");
 const page = (path: string) =>
   site(
     {
@@ -116,6 +118,8 @@ const page = (path: string) =>
       repository: REPOSITORY,
       places: signUp === undefined ? null : { taken: taken(enrolment), all: PLACES, waiting: waiting(enrolment) },
       api,
+      trust,
+      trustPicture,
     },
     path,
   );

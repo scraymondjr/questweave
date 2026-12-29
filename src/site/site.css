@@ -253,7 +253,8 @@ td code, th code { white-space: nowrap; }
 .doc p { margin-top: 12px; }
 .doc table { font-size: 15.5px; }
 .doc thead th { white-space: nowrap; }
-
+.picture { margin-top: 24px; overflow-x: auto; }
+.picture svg { display: block; width: 100%; min-width: 760px; }
 @media (max-width: 900px) {
   .wrap { padding: 0 20px; }
   section, .band { padding: 44px 0; }

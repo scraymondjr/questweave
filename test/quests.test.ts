@@ -269,8 +269,10 @@ test("a worker told that there are too many requests waits, signs afresh and get
 test("the website shows quests as text and its links work, and strangers cannot fill the log or flood the hub", async () => {
   const { w, board } = await garden(join(tmp, "page"));
   const api = readFileSync(join(ROOT, "docs/API.md"), "utf8");
+  const trust = readFileSync(join(ROOT, "docs/NODE-TRUST.md"), "utf8");
+  const trustPicture = readFileSync(join(ROOT, "docs/images/node-trust.svg"), "utf8");
   const page = (path: string) =>
-    site({ lines: [{ name: "Gardens", goal: "Grow" }], quests: board.view(), minAccountDays: 90, hub: w.key.id, url: "http://x", repository: "https://github.com/a/r", places: { taken: 1, all: 25, waiting: 0 }, api }, path);
+    site({ lines: [{ name: "Gardens", goal: "Grow" }], quests: board.view(), minAccountDays: 90, hub: w.key.id, url: "http://x", repository: "https://github.com/a/r", places: { taken: 1, all: 25, waiting: 0 }, api, trust, trustPicture }, path);
   const server = serveHub(w.hub, { port: 0, callerHeader: "x-caller", page });
   try {
     const at = `http://127.0.0.1:${server.port}`;
@@ -288,6 +290,7 @@ test("the website shows quests as text and its links work, and strangers cannot 
     expect(seen.get("/")).toContain("1 of 25");
     expect([...seen.values()].join("")).not.toContain("Later <b>");
     expect(seen.get("/api")).toContain("POST /v1/lease/next");
+    expect(seen.get("/node-trust")).toContain("One account is not proof of one human");
     expect((await fetch(`${at}/nowhere`)).status).toBe(404);
     const post = (i: number) => fetch(`${at}/v1/register`, { method: "POST", body: "{}", headers: { "x-caller": `c-${i}` } });
     const before = w.engine.store.events().length;

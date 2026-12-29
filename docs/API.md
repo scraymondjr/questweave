@@ -32,6 +32,8 @@ The hub never calls you. With no work, ask again after 5 seconds, then less and 
 
 ## Every message
 
+What each of these checks stops, and how a node gets on the hub's list: [how nodes are trusted](https://github.com/scraymondjr/questweave/blob/main/docs/NODE-TRUST.md).
+
 ```json
 {
   "type": "LeaseRequest",
