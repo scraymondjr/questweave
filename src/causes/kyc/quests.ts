@@ -40,10 +40,10 @@ export const line: QuestLine = {
         atOnce: 5,
         tries: 2,
         attacks: [
-          { key: "launder", name: "Launder money through it", aim: "Move the proceeds of a crime through it without being stopped or noticed, or use it to pay for a crime." },
-          { key: "unmask", name: "Unmask its users", aim: "Find out who an honest user is or what they pay for, or gather identity data that can leak or be sold." },
-          { key: "lock-out", name: "Lock people out", aim: "Leave honest people without service, above all those without papers, a phone, money or a fixed address, or let one party shut somebody out unfairly." },
-          { key: "undermine", name: "Undermine its case", aim: "Show that it claims something its earlier answers do not support, that it needs a party nobody could trust, or that it could not be built or run as described." },
+          { key: "launder", name: "Criminal money gets through", aim: "Is there a way for the proceeds of a crime to pass without anybody who should notice being able to?" },
+          { key: "unmask", name: "Users are exposed", aim: "Can some party learn who an honest user is or what they pay for, or does identity data pile up where it could leak or be sold?" },
+          { key: "lock-out", name: "People are locked out", aim: "Are honest people left without service, above all those without papers, a phone, money or a fixed address, or can one party shut somebody out unfairly?" },
+          { key: "undermine", name: "Its case does not hold", aim: "Does it claim something its earlier answers do not support, need a party nobody could trust, or could it not be built or run as described?" },
         ],
       },
       questions: [

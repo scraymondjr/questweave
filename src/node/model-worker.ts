@@ -100,7 +100,7 @@ export async function runModelWorker(client: HubClient, options: ModelWorkerOpti
     if (task.type === GOAL_TASK) return { request: (problem) => goalRequest(task.spec, problem), check: goalFrom };
     if (task.type === DESIGN_TASK) return { request: (problem) => designRequest(task.spec, problem), check: (reply) => designFrom(reply, task.spec) };
     if (task.type === ATTACK_TASK) return { request: (problem) => attackRequest(task.spec, problem), check: attackFrom };
-    if (task.type === WEIGH_TASK) return { request: (problem) => weighRequest(task.spec, problem), check: weighingFrom };
+    if (task.type === WEIGH_TASK) return { request: (problem) => weighRequest(task.spec, problem), check: (reply) => weighingFrom(reply, task.spec) };
     if (review && isReadingPacket(review)) return { request: (problem) => readingReviewRequest(review, problem), check: (reply) => readingReviewFrom(reply, review) };
     if (review) return { request: (problem) => reviewRequest(review, problem), check: (reply) => reviewFrom(reply, review) };
     if (task.type === PROPOSE_TASK) return { request: (problem) => proposeRequest(task.spec, snapshot, text, problem), check: (reply) => proposalFrom(reply, task.spec, client.newSource) };

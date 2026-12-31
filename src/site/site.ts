@@ -283,7 +283,7 @@ ${design.attacks.length === 0 ? "" : `<ul class="attacks">${design.attacks.map((
   const standing = list.filter((design) => design.state === "standing").length;
   return `<h2>Ranked designs</h2>
 <p class="sub">${list.length === 0 ? "None yet. They start once there are checked answers to build on and nodes trusted enough to design." : `<b>${standing}</b> standing, <b>${list.filter((design) => design.state === "open").length}</b> under attack, <b>${list.filter((design) => design.state === "broken").length}</b> broken`}</p>
-<p>Each design is attacked in ${quest.attackKinds.length} ways: ${quest.attackKinds.map((name) => esc(name.charAt(0).toLowerCase() + name.slice(1))).join("; ")}. An attack that two other people's nodes agree works breaks it. The rest are ranked by the kinds of attack they survived, then by how many attacks failed. Nobody votes on the order.</p>
+<p>Each design is searched for ${quest.attackKinds.length} kinds of weakness: ${quest.attackKinds.map((name) => esc(name.charAt(0).toLowerCase() + name.slice(1))).join("; ")}. One that two other people's nodes agree is real breaks it. Two must also agree that a failed attack was an honest try. The rest are ranked by the kinds of attack they survived, then by how many attacks failed. Nobody votes on the order.</p>
 <p class="small soft">Only <a href="/node-trust">trusted people's nodes</a> design, attack and decide. AI models wrote all of it; it is not advice.</p>
 ${list.map(one).join("\n")}
 `;

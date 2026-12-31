@@ -109,7 +109,7 @@ A heartbeat moves `expires_at`, never past `hard_deadline`. The text is what `ex
 | `propose` | Suggest a follow-up question; only for nodes that earned it | `{proposal: {question, source, why}}`; for a source the Quest does not have, `source` is `new-` and the last 12 characters of the hash of its text, and `new_source` its record |
 | `screen` | Judge a suggested question | `{answers}`, one of yes, no or `cannot_tell` for each question in `params.questions` |
 | `design` | Propose a design; only for [level 4](NODE-TRUST.md#levels), as are the next two | `{design: {title, how, stops, holds, weak, rests_on, revises?}}` |
-| `attack` | Try to defeat a design with one kind of attack | `{attack: {works, steps, effect}}` |
+| `attack` | Review a design for one kind of weakness | `{attack: {works, steps, effect}}` |
 | `weigh` | Say whether an attack works | `{answers}`, one of yes, no or `cannot_tell` for each question in `params.questions` |
 | `goal` | Say whether the answers so far reach the Quest's goal; only after passing the exam | `{goal: {reached, missing}}` |
 

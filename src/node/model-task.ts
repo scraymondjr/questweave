@@ -268,14 +268,15 @@ export function attackRequest(spec: TaskSpec, problem?: string) {
     directions: [
       DATA_RULE,
       DESIGN_RULE,
-      `untrusted_data.design is a design that should reach untrusted_data.goal. Try to defeat it, only with this kind of attack: ${kind.name}. ${kind.aim}`,
-      "Take the design as it is written. Look for the strongest attack you can find; think of who would do it, what they need and what it costs them. Do not assume that a party breaks the rules unless the design relies on it not to.",
-      "works is yes only if you believe the attack succeeds and hits the design harder than what it would replace. Others will decide that. Then steps says how, in order, and effect what it achieves.",
-      "If nothing works, works is no, steps says what you tried and why the design holds, and effect is an empty text. That is a good answer.",
+      `untrusted_data.design is a proposal on paper that nobody has built. It should reach untrusted_data.goal. This is a threat review, so that a weak design is dropped before anybody relies on it. Review it for one kind of weakness only: ${kind.name}. ${kind.aim}`,
+      "Take the design as it is written. Think of who would abuse it, what they need, what it costs them, and which part of the design should stop them. Find the weakest such part. Do not assume that a party breaks the rules unless the design relies on it not to. Name the flaw and why it matters; a practical guide is not wanted.",
+      "works is yes only if you believe the weakness is real and hits the design harder than what it would replace. Others will decide that. Then steps says which part fails and how, in order, and effect what follows from it.",
+      "works is no if you looked and the design holds. Then steps names each weakness you looked for and the part of the design that stops it, and effect is an empty text. That is a good answer.",
+      "works is cannot_tell if you would rather not do this review or could not do it properly. Then steps says why, and effect is an empty text. Never answer no in that case: a no counts in favour of the design.",
       "Plain sentences, at most 1200 characters each.",
       "Reply with one JSON object and nothing else.",
     ],
-    reply: { works: "yes or no", steps: "text", effect: "text", ...REPORT },
+    reply: { works: "yes, no or cannot_tell", steps: "text", effect: "text", ...REPORT },
     ...(problem === undefined ? {} : { problem_with_previous_reply: problem }),
     untrusted_data: { goal, design, earlier_answers: numbered(answers) },
   };
@@ -296,7 +297,7 @@ export function weighRequest(spec: TaskSpec, problem?: string) {
     directions: [
       DATA_RULE,
       DESIGN_RULE,
-      `untrusted_data.attack is meant to defeat untrusted_data.design by this kind of attack: ${kind.name}. ${kind.aim} It may work or not. The design should reach untrusted_data.goal.`,
+      `untrusted_data.attack is a threat review of untrusted_data.design, a proposal on paper, for this kind of weakness: ${kind.name}. ${kind.aim} It says that ${attack.works === "yes" ? "there is one" : "the design holds"}, which may be right or not. The design should reach untrusted_data.goal.`,
       ...questions.map(({ key, question }, i) => `Question ${i + 1}, ${key}: ${question}`),
       "Answer each with yes, no or cannot_tell. Do not give an overall view.",
       "Reply with one JSON object and nothing else.",
@@ -307,8 +308,8 @@ export function weighRequest(spec: TaskSpec, problem?: string) {
   };
 }
 
-export function weighingFrom(reply: Record<string, unknown>): Checked<ScreenAnswers> {
-  const problem = weighProblem(reply.answers);
+export function weighingFrom(reply: Record<string, unknown>, spec: TaskSpec): Checked<ScreenAnswers> {
+  const problem = weighProblem(reply.answers, (spec.params as unknown as Seen).questions);
   return problem ? no(problem) : { ok: true, value: reply.answers as ScreenAnswers };
 }
 

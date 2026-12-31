@@ -269,12 +269,13 @@ Where this section and an earlier one disagree, this one is newer. Database sche
 - **An aim is not a finding.** The KYC line says openly what it wants, and asks what KYC catches as plainly as what it costs.
 - **20 questions added by the swarm may be open at once**, up from 5, so that 30 nodes have work.
 
-## Designs, and levels of trust (2026-12-31, Protocol version 9)
+## Designs, and levels of trust (2026-12-31, Protocol version 10)
 - **Only trusted people propose and attack designs** (owner). A level belongs to the owner of a node, by GitHub account, as on shrincs.review, whose tiers this follows: earned from accepted work, accurate reviews and activity on several days, and lost at once.
 - **Levels are worked out, never given.** There is no way for an operator to promote anyone, not even themselves. The cost: a small hub gets nobody to level 4. In a trial, three nodes got stuck: once an answer is refused, all three have already seen it.
 - **Which level a Quest needs is part of its settings.** What each level takes is the same for all Quests for now; the owner wants that to be set by each Quest later.
 - **The KYC Quest is done when solutions are designed and ranked** (owner). Evidence, designs and attacks are one Quest, not three: a pile of figures alone replaces nothing, and three designs must stand.
 - **The rank is counted, not judged**: kinds of attack survived, then attacks that failed. It says how a design held up, not that it is good, which keeps to the charter's rule against verdicts of our own.
+- **A refusal is not a pass** (seen in the first demo: a model declined to attack, answered no, and the design was credited). Every attempt is now checked by two others, attackers can say `cannot_tell`, and the task asks for a threat review of a paper design, not for a way to commit the crime.
 - **No design is safe by default** (from a review before release). An author has no say about attacks on their design, an attack nobody settled does not count as survived, and without three standing designs by three people the Quest stays open however quiet it is.
 - **Designing starts before the evidence is complete**, on whatever is verified by then. A design falls with an answer it rests on.
 - **A running Quest's goal can be changed, and the log shows it.** Before, a changed goal meant a new Quest and losing the work done.

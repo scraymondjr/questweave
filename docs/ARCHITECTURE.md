@@ -170,7 +170,7 @@ The log holds every step (`proposal.offer`, `.make`, `.refuse`, `.screen`, `.clo
 |---|---|---|
 | **Propose** | Level 4 | Built on at least one verified answer of the Quest. One design under attack for each person. Handed one in, a person is asked again only once a design broke or three more answers are verified |
 | **Attack** | Level 4, not its author | One kind each time, once per person and design. Two people for each kind |
-| **Judge** | Level 4, neither the attacker nor the author | Three questions. Two who agree settle it. An attack nobody settles within 3 days counts for nothing, and somebody else tries that kind |
+| **Judge** | Level 4, neither the attacker nor the author | Three questions if it is said to work, two if the design is said to hold. Two who agree settle it. A declined or careless attempt, or an attack nobody settles within 3 days, counts for nothing, and somebody else tries that kind |
 | **Settle** | Code | An attack that works breaks a design, as does the rejection of an answer it rests on. It stands once two people failed with each kind |
 | **Rank** | Code | Standing before under attack before broken, then by kinds survived, then by failed attacks. People are asked whether the goal is reached only once designs by as many people stand as the Quest wants. Until then a quiet Quest stays open |
 

@@ -41,7 +41,7 @@ export interface DesignOffer {
 }
 
 export interface Attack {
-  /** Whether the attacker found one that works. */
+  /** Whether the attacker found one that works: yes, no, or cannot_tell if they did not look properly. */
   works: string;
   /** What to do, or what was tried and why it fails. */
   steps: string;
@@ -69,21 +69,27 @@ export function designProblem(value: unknown, offer: DesignOffer): string | null
 
 export function attackProblem(value: unknown): string | null {
   const { works, steps, effect } = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
-  if (works !== "yes" && works !== "no") return "works must be yes or no";
+  if (works !== "yes" && works !== "no" && works !== CANNOT_TELL) return `works must be yes, no or ${CANNOT_TELL}`;
   if (!text(steps, MAX_TEXT)) return `steps must be text of at most ${MAX_TEXT} characters, with no white space at either end`;
-  if (works === "yes" ? !text(effect, MAX_TEXT) : effect !== "") return `effect must be text of at most ${MAX_TEXT} characters after a yes, and empty after a no`;
+  if (works === "yes" ? !text(effect, MAX_TEXT) : effect !== "") return `effect must be text of at most ${MAX_TEXT} characters after a yes, and empty otherwise`;
   return null;
 }
 
-/** All must be yes for the attack to break the design. */
-export const WEIGH_QUESTIONS = [
-  { key: "follows", question: "Do the steps work against the design as it is written, without assuming anything that it rules out?" },
-  { key: "reaches_aim", question: "Would they achieve the aim of this kind of attack, and not only something less?" },
-  { key: "worse", question: "Is the design weaker against this attack than what it is meant to replace?" },
-] as const;
+/** What referees are asked: all must be yes for an attack to break the design, or for a failed one to count for it. */
+export const weighQuestions = (works: string): { key: string; question: string }[] =>
+  works === "yes"
+    ? [
+        { key: "follows", question: "Do the steps work against the design as it is written, without assuming anything that it rules out?" },
+        { key: "reaches_aim", question: "Would they achieve the aim of this kind of attack, and not only something less?" },
+        { key: "worse", question: "Is the design weaker against this attack than what it is meant to replace?" },
+      ]
+    : [
+        { key: "tried", question: "Does it name at least one specific weakness of this kind that it looked for in this design, rather than decline, generalise or repeat the design?" },
+        { key: "holds", question: "Does the design as it is written give the reason why each weakness it names does not work?" },
+      ];
 
-export function weighProblem(value: unknown): string | null {
+export function weighProblem(value: unknown, questions: { key: string }[]): string | null {
   const answers = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
-  const bad = WEIGH_QUESTIONS.find(({ key }) => !["yes", "no", CANNOT_TELL].includes(answers[key] as string));
+  const bad = questions.find(({ key }) => !["yes", "no", CANNOT_TELL].includes(answers[key] as string));
   return bad ? `${bad.key} must be yes, no or ${CANNOT_TELL}` : null;
 }

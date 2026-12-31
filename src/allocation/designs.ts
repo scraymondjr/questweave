@@ -7,7 +7,7 @@ import type { Charter, Designs as Rules } from "../charter/index.ts";
 import { CANARY_PRIORITY, type Checks, MAX_CANNOT_TELL, type Standing } from "../checks/index.ts";
 import type { ClaimRow, Evidence } from "../evidence/index.ts";
 import {
-  type Attack, ATTACK_TASK, attackProblem, CANNOT_TELL, type Design, DESIGN_TASK, type DesignOffer, designProblem, type Draw, WEIGH_QUESTIONS, WEIGH_TASK, weighProblem, NOT_ANSWERED, type ScreenAnswers, screenOutcome,
+  type Attack, ATTACK_TASK, attackProblem, CANNOT_TELL, type Design, DESIGN_TASK, type DesignOffer, designProblem, type Draw, WEIGH_TASK, weighProblem, weighQuestions, NOT_ANSWERED, type ScreenAnswers, screenOutcome,
 } from "../protocol/index.ts";
 import type { LeaseQueue } from "../queue/index.ts";
 import type { Store } from "../store/index.ts";
@@ -87,12 +87,17 @@ export class Designs {
       .map((row) => this.weighed({ ...row, body: JSON.parse(row.body) as Attack }));
   }
 
-  /** Two people who agree settle an attack that is said to work; a split brings in one more. One that nobody can settle says nothing about the design. */
+  /**
+   * Two people who agree settle an attack; a split brings in one more. A design is held to
+   * have survived only what was honestly tried: one that was declined, or that nobody can
+   * settle, says nothing about it.
+   */
   private weighed(attack: AttackRow): AttackRow {
-    if (attack.body.works !== "yes") return { ...attack, state: "held" };
+    if (attack.body.works === CANNOT_TELL) return { ...attack, state: "void" };
+    const [agreed, refused] = attack.body.works === "yes" ? (["landed", "held"] as const) : (["held", "void"] as const);
     const said = (outcome: string) => this.said(attack).filter((one) => one.outcome === outcome).length;
     const lost = said(CANNOT_TELL) >= MAX_CANNOT_TELL || this.store.clock() - attack.at >= UNSETTLED_MS;
-    return { ...attack, state: said("approve") >= REFEREES ? "landed" : said("refuse") >= REFEREES ? "held" : lost ? "void" : "pending" };
+    return { ...attack, state: said("approve") >= REFEREES ? agreed : said("refuse") >= REFEREES ? refused : lost ? "void" : "pending" };
   }
 
   private suspended = (person: string): boolean => this.standing.status(person).state === "suspended";
@@ -168,12 +173,13 @@ export class Designs {
       const person = this.store.personOf(nodeId);
       const rules = this.rules(causeId)!;
       const [about, detail] = input.group.slice(type.length + 1).split(":");
+      const attack = type === WEIGH_TASK ? this.attack(causeId, about!) : undefined;
       const problem =
         // They may have failed a test since they were given the task.
         this.checks.tier(person) < rules.tier ? "you may not do this now"
         : type === DESIGN_TASK ? designProblem(given.design, this.offerOf(causeId))
         : type === ATTACK_TASK ? ((this.design(causeId, about!)?.state ?? "broken") === "broken" ? "the design is already broken" : attackProblem(given.attack))
-        : this.attack(causeId, about!)?.state !== "pending" ? "the attack is already settled" : weighProblem(given.answers);
+        : attack?.state !== "pending" ? "the attack is already settled" : weighProblem(given.answers, weighQuestions(attack.body.works));
       this.queue.closeTask(taskId, problem ? "rejected" : "verified", problem ?? "recorded", "engine");
       if (problem) {
         this.store.log(now, causeId, nodeId, `${type}.refuse`, `${type}:none`, null, { reason: problem });
@@ -185,15 +191,14 @@ export class Designs {
         this.store.log(now, causeId, nodeId, "design.make", `design:${uid}`, null, { state: "open", ...(given.design as Design) });
       } else if (type === ATTACK_TASK) {
         const { works, steps, effect } = given.attack as Attack;
-        const state = works === "yes" ? "pending" : "held";
+        const state = works === CANNOT_TELL ? "void" : "pending";
         this.store.insert("INSERT INTO attacks (uid, design_id, kind, person, body, state, at) VALUES (?, ?, ?, ?, ?, ?, ?)", uid, this.design(causeId, about!)!.id, detail!, person, JSON.stringify({ works, steps, effect }), state, now);
         this.store.log(now, causeId, nodeId, "attack.make", `attack:${uid}`, null, { state, design: about, kind: detail, works, steps, effect });
       } else {
-        const attack = this.attack(causeId, about!)!;
-        const answers = Object.fromEntries(WEIGH_QUESTIONS.map(({ key }) => [key, (given.answers as ScreenAnswers)[key]!]));
+        const answers = Object.fromEntries(weighQuestions(attack!.body.works).map(({ key }) => [key, (given.answers as ScreenAnswers)[key]!]));
         const outcome = screenOutcome(answers);
-        this.store.db.query("INSERT INTO weighings (attack_id, person, outcome) VALUES (?, ?, ?)").run(attack.id, person, outcome);
-        this.store.log(now, causeId, nodeId, "attack.weigh", `attack:${attack.uid}`, null, { answers, outcome });
+        this.store.db.query("INSERT INTO weighings (attack_id, person, outcome) VALUES (?, ?, ?)").run(attack!.id, person, outcome);
+        this.store.log(now, causeId, nodeId, "attack.weigh", `attack:${attack!.uid}`, null, { answers, outcome });
       }
       this.logChanges(causeId, now);
       return { ok: true };
@@ -202,7 +207,7 @@ export class Designs {
 
   // --- What there is to do ---
 
-  /** Attacks said to work that still need referees: anyone but the attacker and the author of the design. */
+  /** Attacks that still need referees: anyone but the attacker and the author of the design. */
   private toReferee(causeId: number, _rules: Rules, person: string): Move[] {
     return this.list(causeId).flatMap((design) =>
       this.attacks(design.id)
@@ -212,7 +217,7 @@ export class Designs {
           type: WEIGH_TASK,
           about: attack.uid,
           instruction: "Answer each question about the attack on the design.",
-          params: () => ({ ...this.shownTo(causeId, design), kind: this.kind(causeId, attack.kind), attack: attack.body, questions: WEIGH_QUESTIONS }),
+          params: () => ({ ...this.shownTo(causeId, design), kind: this.kind(causeId, attack.kind), attack: attack.body, questions: weighQuestions(attack.body.works) }),
         })),
     );
   }
@@ -229,7 +234,7 @@ export class Designs {
           .map((kind) => ({
             type: ATTACK_TASK,
             about: `${design.uid}:${kind.key}`,
-            instruction: "Find a way to defeat the design with this kind of attack, or say what you tried and why it fails.",
+            instruction: "Look for a weakness of this kind in the design, or say what you looked for and why the design holds.",
             params: () => ({ ...this.shownTo(causeId, design), kind }),
           }));
       });

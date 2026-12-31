@@ -56,7 +56,7 @@ function swarm(): Swarm {
 }
 const design = (w: Swarm, title: string, more: Partial<Design> = {}): Design => ({ title, how: "A.", stops: "B.", holds: "C.", weak: "D.", rests_on: [w.claims[0]!], ...more });
 const hand = (node: TestNode, leased: Leased, given: object) => node.call("result", { lease: leased.lease.uid, payload: given, model: "scripted", model_version: "1" }).body as Record<string, { ok: boolean; problem?: string }>;
-const YES = { follows: "yes", reaches_aim: "yes", worse: "yes" };
+const YES = { follows: "yes", reaches_aim: "yes", worse: "yes", tried: "yes", holds: "yes" };
 /** Everyone attacks and weighs what they are given until nothing is left. `works` says whether an attack does. */
 function fight(w: Swarm, works: (kind: string) => boolean, agreed = YES): number {
   let done = 0;
@@ -92,7 +92,7 @@ test("a newcomer is given nothing about designs; a trusted person proposes, othe
   expect(JSON.stringify(attack.task.spec)).not.toContain(w.nodes.ann.id);
   hand(w.nodes.ben, attack, { attack: { works: "no", steps: "Tried it.", effect: "" } });
   expect(states(w)).toEqual(["open"]);
-  expect(fight(w, () => false)).toBe(11); // three others, four kinds each
+  expect(fight(w, () => false)).toBe(35); // three others, four kinds each, and two referees for all twelve
   expect(states(w)).toEqual(["standing"]);
   // With nothing new to go by, the same person is not asked again.
   expect(w.nodes.ann.lease([DESIGN_TASK])).toBeNull();
@@ -121,7 +121,26 @@ test("an attack that two agree on breaks a design, one they refuse does not, and
   w.close();
 });
 
-test("an attack that nobody settles counts for nothing: the author has no say, and another person tries that kind", () => {
+test("an attacker may decline", () => {
+  const w = swarm();
+  hand(w.nodes.ann, w.nodes.ann.lease([DESIGN_TASK])!, { design: design(w, "One") });
+  // One who declines has not tried, and it says nothing for the design.
+  hand(w.nodes.dan, w.nodes.dan.lease([ATTACK_TASK])!, { attack: { works: "cannot_tell", steps: "I would rather not.", effect: "" } });
+  expect(w.engine.designs.attacks(w.engine.designs.list(w.causeId)[0]!.id).map((attack) => attack.state)).toEqual(["void"]);
+  w.close();
+});
+
+test("a failed attack counts for a design only if two others find it an honest try", () => {
+  const w = swarm();
+  hand(w.nodes.ann, w.nodes.ann.lease([DESIGN_TASK])!, { design: design(w, "One") });
+  fight(w, () => false, { ...YES, tried: "no" });
+  const [row] = w.engine.designs.list(w.causeId);
+  expect(new Set(w.engine.designs.attacks(row!.id).map((attack) => attack.state))).toEqual(new Set(["void"]));
+  expect(row!.state).toBe("open");
+  w.close();
+});
+
+test("an attack that nobody settles counts for nothing, and another person tries that kind", () => {
   const w = swarm();
   hand(w.nodes.ann, w.nodes.ann.lease([DESIGN_TASK])!, { design: design(w, "One") });
   hand(w.nodes.ben, w.nodes.ben.lease([ATTACK_TASK])!, { attack: { works: "yes", steps: "This.", effect: "That." } });
@@ -182,8 +201,9 @@ test("what a model says becomes a design, an attack and a weighing, or is refuse
   expect(JSON.stringify(designRequest(spec))).toContain("Result 0 of ann");
   expect(attackFrom({ works: "no", steps: " Tried. ", effect: "" })).toEqual({ ok: true, value: { works: "no", steps: "Tried.", effect: "" } });
   expect(attackFrom({ works: "yes", steps: "This.", effect: "" })).toMatchObject({ ok: false });
-  expect(weighingFrom({ answers: { follows: "yes" } })).toMatchObject({ ok: false });
+  
   const shown = { params: { goal: "g", design: {}, answers: [], kind: { name: "Unmask", aim: "Find out." }, attack: { works: "yes", steps: "s", effect: "e" }, questions: [{ key: "follows", question: "Do they?" }] }, instruction: "x" } as never;
+  expect(weighingFrom({ answers: {} }, shown)).toMatchObject({ ok: false });
   expect(JSON.stringify(attackRequest(shown))).toContain("Unmask");
   expect(JSON.stringify(weighRequest(shown))).toContain("Do they?");
   w.close();
@@ -217,7 +237,7 @@ test("designs are ranked by how they held up, shown as text, and the goal is ask
   w.engine.evidence.setStatus(w.causeId, w.claims[0]!, "verified", "p-9", {});
   expect(board.view()[0]!.designs!.map((d) => [d.number, d.state, d.survived])).toEqual([[2, "standing", 4], [3, "standing", 4], [4, "standing", 4], [1, "broken", 0]].map(([n, s, k]) => [n, s, s === "broken" ? expect.any(Number) : k]) as never);
   const page = site({ lines: [{ name: plan.line, goal: "g" }], quests: board.view(), trustPicture: "<style></style>" } as never, "/quests/kyc-worldwide")!.body;
-  for (const text of ["Rank 1, design 2", "Out, design 1", "Unmask its users", "Standing"]) expect(page).toContain(text);
+  for (const text of ["Rank 1, design 2", "Out, design 1", "Users are exposed", "Standing"]) expect(page).toContain(text);
   expect(page).not.toContain("<b>One</b>");
   expect(page).not.toContain("p-1");
   w.close();
