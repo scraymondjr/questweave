@@ -2,7 +2,40 @@
 // every row that can be named from outside also has a public uid. Composite
 // (id, cause_id) foreign keys make the database itself refuse cross-cause
 // links. Timestamps are integer milliseconds.
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
+
+/** Added in version 7: a database of version 6 gets these and keeps what it has. */
+export const DESIGN_TABLES = `
+-- L5 allocation: designs that trusted people propose, attack and referee.
+CREATE TABLE designs (
+  id       INTEGER PRIMARY KEY,
+  uid      TEXT NOT NULL UNIQUE,
+  cause_id INTEGER NOT NULL REFERENCES causes (id),
+  person   TEXT NOT NULL,
+  body     TEXT NOT NULL,
+  state    TEXT NOT NULL CHECK (state IN ('open', 'standing', 'broken')),
+  at       INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE attacks (
+  id        INTEGER PRIMARY KEY,
+  uid       TEXT NOT NULL UNIQUE,
+  design_id INTEGER NOT NULL REFERENCES designs (id),
+  kind      TEXT NOT NULL,
+  person    TEXT NOT NULL,
+  body      TEXT NOT NULL,
+  -- landed: people agree that it works. held: the design held against it. void: nobody could settle it.
+  state     TEXT NOT NULL CHECK (state IN ('pending', 'landed', 'held', 'void')),
+  at        INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE weighings (
+  attack_id INTEGER NOT NULL REFERENCES attacks (id),
+  person    TEXT NOT NULL,
+  outcome   TEXT NOT NULL,
+  PRIMARY KEY (attack_id, person)
+) STRICT;
+`;
 
 export const SCHEMA = `
 CREATE TABLE causes (
@@ -311,4 +344,4 @@ CREATE TABLE nonces (
   ts      INTEGER NOT NULL,
   PRIMARY KEY (node_id, nonce)
 ) STRICT;
-`;
+${DESIGN_TABLES}`;

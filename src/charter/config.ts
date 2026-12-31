@@ -64,6 +64,23 @@ export interface FollowUps {
   atOnce: number;
 }
 
+/**
+ * Makes a Quest ask for designs too: trusted people propose them, built on its checked
+ * answers, others attack them, and referees say whether an attack works. One stands once
+ * every kind was tried in vain. They are ranked by how they held up.
+ */
+export interface Designs {
+  /** Designs that must stand before the goal can be reached. */
+  wanted: number;
+  /** Level a person needs to propose, attack and referee. */
+  tier: 1 | 2 | 3 | 4;
+  /** Designs under attack at one time. */
+  atOnce: number;
+  /** People who must fail with each kind of attack. */
+  tries: number;
+  attacks: { key: string; name: string; aim: string }[];
+}
+
 /** One project with an end, on something worth asking. It is ready to be worked on once it has a plug-in; until then it is only listed. */
 export interface Quest {
   key: string;
@@ -88,6 +105,7 @@ export interface QuestDraft extends Omit<Quest, "line" | "plugin"> {
   snapshots?: string;
   /** [part key, what the part is about, source key, question] */
   questions?: [key: string, name: string, source: string, question: string][];
+  designs?: Designs;
 }
 
 /** A group of quests on one subject, in the order they should start. Unlike a quest it has no end: more can always be added. */
@@ -118,6 +136,7 @@ export interface CauseConfig {
   templates?: TaskTemplate[];
   /** Left out, the cause asks only what its templates ask. */
   followUps?: FollowUps;
+  designs?: Designs;
   /** Cause-specific data the core stores with the charter and never reads. */
   extra?: unknown;
 }

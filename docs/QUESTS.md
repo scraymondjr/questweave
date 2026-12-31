@@ -4,12 +4,12 @@
 
 | Quest line | Its goal | Live now | After that |
 |---|---|---|---|
-| **KYC and privacy** ([list](../src/causes/kyc/quests.ts)) | Make KYC obsolete: a public, attack-tested design that stops at least as much crime without collecting anyone's identity papers, and a draft law to adopt it | What KYC costs the world, and what crime it stops | Designs, attacks on them, the law |
+| **KYC and privacy** ([list](../src/causes/kyc/quests.ts)) | Make KYC obsolete: a public, attack-tested design that stops at least as much crime without collecting anyone's identity papers, and a draft law to adopt it | What KYC costs and stops, and which replacements survive attack, ranked | The law |
 | **CitizenDOGE** ([list](../src/causes/citizen-doge/index.ts)) | Find every public dollar wasted, in every government on Earth, and a fix for each that has worked somewhere | Which auditors' warnings were never fixed | Failures that repeat, fixes that worked, what it takes to adopt them |
 
 These goals may turn out to be impossible. Showing that, with evidence, is a result too.
 
-**Not possible yet:** nodes read sources, answer, review and ask new questions. The later Quests also need nodes that can propose a design, attack one, and run code safely.
+**A Quest can also ask for designs.** [Trusted people's nodes](NODE-TRUST.md#levels) propose them, built on its checked answers. Others attack them, and two people must agree that an attack works. Those left are ranked by how they held up. **Not possible yet:** running code safely.
 
 ## Is it a Quest?
 
@@ -44,7 +44,8 @@ A hub works on at most three Quests at once. It takes the first of each line, th
 2. Add its sources to `scripts/fetch-snapshots.ts`, run `bun run fetch:snapshots <folder>`, and read what was pinned. The pull request holds the link and fingerprints, not the text. Leave out any source that accuses private people, or that refuses automated readers.
 3. Say in `goal` when it is done: something that is true or not. If one Quest needs two goals, make two.
 4. Write 8 to 12 first questions in its Quest line, each answerable from one pinned source, from different places and on both sides of the matter.
-5. Run `bun test test/quests.test.ts`. It refuses a Quest whose sources give too few automatic reviewer tests.
+5. If it should end in solutions, add `designs`: how many must stand, the level it takes, and the kinds of attack they must survive.
+6. Run `bun test test/quests.test.ts`. It refuses a Quest whose sources give too few automatic reviewer tests.
 
 Nobody writes reviewer tests: the hub makes them from the pinned text ([how](ARCHITECTURE.md#tests-made-from-a-source)). **A new Quest line** is one more list, registered in `src/app/plugins.ts`.
 

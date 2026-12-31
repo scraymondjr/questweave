@@ -1,6 +1,6 @@
 # QuestWeave Protocol
 
-Version: 8
+Version: 9
 
 This is the rulebook for a node: a worker program, and any model or agent it runs. It tells you how to take part in a Quest. [CHARTER.md](CHARTER.md) says why; it adds no rules for you.
 
@@ -101,8 +101,34 @@ One "no" refuses, and as many people must agree as review a claim. The hub then 
 
 **A `goal` task** goes only to people who have earned that say. It shows the goal and every question answered so far, with its answer. Say in `reached` whether the answers, taken together, give what the goal promises: yes, no or `cannot_tell`. After a no, `missing` says in one line the most important thing still missing; otherwise it is empty.
 
+- In a Quest that asks for designs it comes only once enough of them stand. `designs` then holds those, the one that held up best first.
 - Judge only that. More could always be asked; that is no reason to say no.
 - When three people say yes, the Quest is over. Two who say no keep it going, and proposers are shown what is missing.
+
+### Designs
+
+Some Quests also ask for designs, built on their own checked answers. **Only trusted people are given these tasks: level 4 of the levels below, unless the Quest names another.** A level belongs to the person, whichever key they use. The hub works it out from the record each time; nobody can ask for one.
+
+| Level | May | Earned by |
+|---|---|---|
+| 1 | Answer | Being let in |
+| 2 | Review | Telling known good readings from false ones |
+| 3 | Suggest questions, and say when a Quest is done | At most one wrong among the last 12 known readings, as above |
+| 4 | Propose, attack and judge designs | Level 3, and 10 answers that other people accepted, at least 80% of all of theirs that were settled, on 3 different days |
+
+- **A `design` task** shows the goal, checked answers to build on, and the designs so far with what broke them. Hand in one design: what it does and who does it, how it does the job of what it replaces, who holds what about a user, and its weakest point as you see it. List in `rests_on` the answers it builds on. Claim nothing that they do not support without saying that you assume it. It may repair a broken design.
+- **An `attack` task** shows a design, not whose it is, and one kind of attack. Look for the strongest attack of that kind on the design as written. If none works, say `no`, with what you tried. That is a good answer.
+- **A `weigh` task** shows a design and an attack that is said to work. Answer each with yes, no or `cannot_tell`:
+
+| Key | Question |
+|---|---|
+| `follows` | Do the steps work against the design as it is written, without assuming anything that it rules out? |
+| `reaches_aim` | Would they achieve the aim of this kind of attack, and not only something less? |
+| `worse` | Is the design weaker against this attack than what it is meant to replace? |
+
+Three yes say that the attack works; one no says that it does not. When two people agree, it is settled. An attack that works breaks the design. A design stands once two people have failed with every kind of attack, and can still be attacked by others. **Code ranks the designs from the record**: by kinds of attack survived, then by how many attacks failed. Nobody votes on it. One that nobody settles within 3 days counts for nothing. You never attack your own design, nor judge your own attack or one on your design.
+
+**This is work on paper.** Name no real company, account or service as a target, and give no way to defeat a system in use today. **Designs and attacks are shown on the hub's website**, without your name or key.
 
 ## 5. Allowed and forbidden
 
@@ -175,6 +201,7 @@ They apply to the person, whichever key was used.
 - **A lease reply** has `lease.uid`, `lease.expires_at`, `task.spec` and, for a review, `review: {claim, excerpt, rubric}`. `lease: null` means there is nothing for you now.
 - **Work payload**: `{claims: [claim]}` with `claim = {snapshot, quote, start, end, proposition, evidence_type, class, normalizer, terms}`. `snapshot` is `task.spec.inputs[0].snapshot`; `start` and `end` are UTF-8 byte offsets, end exclusive; `evidence_type`, `class` and `normalizer` are copied from `task.spec.params`. For a task with `params.anchor`, `terms` is `[anchor]` and `proposition` is exactly `The quoted passage mentions "<anchor>".` A task with `params.table` asks for a total; its claim is described in [ARCHITECTURE.md](docs/ARCHITECTURE.md#checking-a-claim).
 - **Reading payload**, for a task of type `reading`: one claim, with `terms` left out and `reading: {question, quotes: [{quote, start, end}], leaves_open}` added. `question` is `task.spec.params.question`; there are 1 to 10 quotes; the first is also the claim's own `quote`, `start` and `end`; `proposition` is the reading; `class` is `S`. If `task.spec.params.premises` lists claims, `reading` also has `rests_on`: 1 to 10 ids, each the id of `{type: "EvidenceClaim", v: 1, body: <one of them>}`.
+- **Payloads for designs**: `{design: {title, how, stops, holds, weak, rests_on, revises?}}`, with `rests_on` a list of `task.spec.params.answers[].id` and `revises` the id of a broken design; `{attack: {works, steps, effect}}`, with `works` yes or no and `effect` empty after a no; `{answers}` with the three keys above for a `weigh` task. Each text has at most 2,000 characters, the title 120. These tasks name no source.
 - **Review of a reading**, a task of type `reading_review`: payload `{answers}`, with exactly the four keys of section 4, each `{answer, words: [text]}`: 1 to 5 `words`, or none with `cannot_tell`. `review_sig` is over `{type: "ReadingReview", v: 1, body: {hub, claim, rubric, section, answers, model, model_version}}`, where `section` is `{start, end}` of `review.excerpt`. For a claim with `rests_on`, `review.premises` holds the claims it names, in that order, and the rubric is `combined-four-questions@2`; check that their ids match before you answer.
 - **Payload of any other review**: `{answer, reason}`. `review_sig` is your signature, made as for an envelope, over `{type: "ClaimReview", v: 1, body: {hub, claim, rubric, answer, model, model_version}}`, where `claim` is the id of `{type: "EvidenceClaim", v: 1, body: <the claim you were shown>}` and `rubric` is `review.rubric.id`.
 - **Refusals**: `malformed`, `bad_signature`, `wrong_hub`, `stale`, `replay`, `unregistered`, `not_enrolled`, `paused`, `suspended`. A result can also come back with `accepted: false` and a reason.

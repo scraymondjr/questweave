@@ -2,15 +2,21 @@
 // model, through a local command. It enforces the contributor's limits, keeps the
 // lease alive while a call runs, and gives a task back with a reason rather than
 // submit an answer that did not check out.
-import { CANNOT_TELL, GOAL_TASK, type Proposal, PROPOSE_TASK, READING_TASK, SCREEN_TASK, type ReadingAnswers, screenQuestions } from "../protocol/index.ts";
+import { ATTACK_TASK, CANNOT_TELL, DESIGN_TASK, GOAL_TASK, isDesignWork, WEIGH_TASK, type Proposal, PROPOSE_TASK, READING_TASK, SCREEN_TASK, type ReadingAnswers, screenQuestions } from "../protocol/index.ts";
 import type { HubClient } from "./client.ts";
 import { runCommand } from "./command.ts";
 import {
+  attackFrom,
+  attackRequest,
   type Checked,
   claimFrom,
+  designFrom,
+  designRequest,
   goalFrom,
   goalRequest,
   isReadingPacket,
+  weighingFrom,
+  weighRequest,
   packetProblem,
   proposalFrom,
   proposeRequest,
@@ -66,7 +72,7 @@ const SLOWEST = 12;
 const MAX_UNREAD = 3;
 
 /** Where the answer goes in what is handed in; any other task hands in claims. */
-const PAYLOAD: Record<string, string> = { [PROPOSE_TASK]: "proposal", [SCREEN_TASK]: "answers", [GOAL_TASK]: "goal" };
+const PAYLOAD: Record<string, string> = { [PROPOSE_TASK]: "proposal", [SCREEN_TASK]: "answers", [GOAL_TASK]: "goal", [DESIGN_TASK]: "design", [ATTACK_TASK]: "attack", [WEIGH_TASK]: "answers" };
 
 interface Leased {
   lease: { uid: string; ttl_ms: number; expires_at: number; hard_deadline: number | null };
@@ -92,6 +98,9 @@ export async function runModelWorker(client: HubClient, options: ModelWorkerOpti
   /** What the model is asked for this lease, and how its reply is checked. */
   function exchange({ review, task }: Leased, snapshot: string, text: Uint8Array): { request: (problem?: string) => object; check: (reply: Record<string, unknown>) => Checked<unknown> | Promise<Checked<unknown>> } {
     if (task.type === GOAL_TASK) return { request: (problem) => goalRequest(task.spec, problem), check: goalFrom };
+    if (task.type === DESIGN_TASK) return { request: (problem) => designRequest(task.spec, problem), check: (reply) => designFrom(reply, task.spec) };
+    if (task.type === ATTACK_TASK) return { request: (problem) => attackRequest(task.spec, problem), check: attackFrom };
+    if (task.type === WEIGH_TASK) return { request: (problem) => weighRequest(task.spec, problem), check: weighingFrom };
     if (review && isReadingPacket(review)) return { request: (problem) => readingReviewRequest(review, problem), check: (reply) => readingReviewFrom(reply, review) };
     if (review) return { request: (problem) => reviewRequest(review, problem), check: (reply) => reviewFrom(reply, review) };
     if (task.type === PROPOSE_TASK) return { request: (problem) => proposeRequest(task.spec, snapshot, text, problem), check: (reply) => proposalFrom(reply, task.spec, client.newSource) };
@@ -102,11 +111,11 @@ export async function runModelWorker(client: HubClient, options: ModelWorkerOpti
 
   /** Asks the model until an answer checks out, a limit is hit, or the lease's calls are used up. */
   async function answer(got: Leased, hardStop: number, lease: AbortSignal): Promise<Ending> {
-    const goal = got.task.type === GOAL_TASK;
-    const snapshot = goal ? "" : (got.review?.claim.snapshot ?? got.task.spec.inputs?.[0]?.snapshot);
+    const sourceless = got.task.type === GOAL_TASK || isDesignWork(got.task.type);
+    const snapshot = sourceless ? "" : (got.review?.claim.snapshot ?? got.task.spec.inputs?.[0]?.snapshot);
     if (snapshot === undefined) return { release: "the task names no snapshot" };
     try {
-      if (!goal && !texts.has(snapshot)) texts.set(snapshot, await client.snapshot(snapshot));
+      if (!sourceless && !texts.has(snapshot)) texts.set(snapshot, await client.snapshot(snapshot));
     } catch (error) {
       // A source somebody only proposed: that it cannot be read here is what the screening is for.
       const proposal = got.task.type === SCREEN_TASK ? (got.task.spec.params!.proposal as Proposal) : undefined;
@@ -163,6 +172,7 @@ export async function runModelWorker(client: HubClient, options: ModelWorkerOpti
       if (!got.review && result.reply.quote === null) return { release: "the model found no passage that fits" };
       if (!got.review && result.reply.reading === null) return { release: "the model could not tell what the passage says" };
       if (got.task.type === PROPOSE_TASK && result.reply.question === null) return { release: "nothing worth asking next" };
+      if (got.task.type === DESIGN_TASK && result.reply.title === null) return { release: "no design worth attacking" };
       const checked = await check(result.reply);
       if (model.ok && checked.ok) {
         return { payload: got.review ? checked.value : { [PAYLOAD[got.task.type] ?? "claims"]: got.task.type in PAYLOAD ? checked.value : [checked.value] }, model: model.value.model, version: model.value.version };
@@ -215,7 +225,7 @@ export async function runModelWorker(client: HubClient, options: ModelWorkerOpti
           ? await client.readingReview(uid, got.review, payload as ReadingAnswers, by, version)
           : await client.review(uid, got.review, payload as { answer: string; reason: string }, by, version);
       const { model, version: model_version } = ending;
-      say(got.review ? "review" : "work", { ...about, model, model_version, accepted: body.accepted, reason: body.reason, claims: body.claims, review: body.review, proposal: body.proposal, screening: body.screening, goal: body.goal });
+      say(got.review ? "review" : "work", { ...about, model, model_version, accepted: body.accepted, reason: body.reason, claims: body.claims, review: body.review, proposal: body.proposal, screening: body.screening, goal: body.goal, design: body.design, attack: body.attack, weigh: body.weigh });
     }
     return ending.stop;
   }

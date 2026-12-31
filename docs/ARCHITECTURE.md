@@ -162,6 +162,22 @@ Newcomers do none of the first two. What they write in `leaves_open` can only pr
 
 The log holds every step (`proposal.offer`, `.make`, `.refuse`, `.screen`, `.close`, `.adopt`, `goal.answer`, `goal.close`).
 
+### Designs
+
+`src/allocation/designs.ts`. A Quest with `designs` in its settings asks for designs besides answers. Whenever a person of the level it names asks for work, code gives them, by turns with their other work, something to judge, else to attack, else to propose:
+
+| Step | Who | Rule |
+|---|---|---|
+| **Propose** | Level 4 | Built on at least one verified answer of the Quest. One design under attack for each person. Handed one in, a person is asked again only once a design broke or three more answers are verified |
+| **Attack** | Level 4, not its author | One kind each time, once per person and design. Two people for each kind |
+| **Judge** | Level 4, neither the attacker nor the author | Three questions. Two who agree settle it. An attack nobody settles within 3 days counts for nothing, and somebody else tries that kind |
+| **Settle** | Code | An attack that works breaks a design, as does the rejection of an answer it rests on. It stands once two people failed with each kind |
+| **Rank** | Code | Standing before under attack before broken, then by kinds survived, then by failed attacks. People are asked whether the goal is reached only once designs by as many people stand as the Quest wants. Until then a quiet Quest stays open |
+
+**A goal can be changed while a Quest runs** (`Charter.amend`): the goal, and the rules for follow-ups and designs, but not the questions or how answers are checked. The log keeps the old and new goal (`charter.amend`).
+
+**Levels** (`tierOf` in `src/protocol/tier.ts`) are pure functions of the log and of settled answers, and are never stored. **So are the states of designs and attacks**, so what a suspended person made, tried or said stops counting at once, and counts again if they are reinstated. At least four trusted people are needed: an author, an attacker and two judges. **Known limit:** more attacks tried means a higher rank among designs that stand, so an older design has an edge. The log holds every step (`design.make`, `.close`, `attack.make`, `.weigh`, `.close`).
+
 **Cold-start simulation, run when a cause could add nine questions at most** (`test/swarm-sim.ts`: scripted people, seven starting questions, room for nine more, honest people wrong 5% of the time; 12 runs a row, so rough figures):
 
 | People | Loop started | Questions added, average | Junk among them, all runs |

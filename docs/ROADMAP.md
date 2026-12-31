@@ -115,7 +115,7 @@ sequenceDiagram
 ```mermaid
 flowchart LR
     K1[KYC Rule Map wedge<br/>31 CFR 1020.220 + 31 U.S.C. 5318 l] --> K2[31 CFR 1020.220 +<br/>Fourth Amendment chapter]
-    S1[2 worldwide Quests<br/>evidence] --> S2[Designs, attacks<br/>and fixes]
+    S1[2 worldwide Quests<br/>evidence and designs] --> S2[Fixes that<br/>worked]
     S2 --> S3[Spending tables<br/>and contracts]
     S3 --> S4[Regulatory bloat]
     K2 --> S5[Promise vs outcome<br/>law-level ledger]
@@ -125,8 +125,8 @@ flowchart LR
 
 | Order | Quest | First deliverable | Status |
 |---|---|---|---|
-| 1 | **[Two worldwide Quests](QUESTS.md)**: what KYC costs and stops, and which auditors' warnings were never fixed | Cited findings for 100 countries, each Quest a signed bundle | Live |
-| 2 | **What follows them** | Designs that could replace KYC, attacks on them, and fixes for waste that keeps coming back | Needs new task types: propose a design, attack it, run code safely |
+| 1 | **[Two worldwide Quests](QUESTS.md)**: what KYC costs and stops and what could replace it, and which auditors' warnings were never fixed | Cited findings for 100 countries, and ranked designs that survived attack | Live |
+| 2 | **Fixes for waste that keeps coming back** | Fixes that worked somewhere, by kind of failure | Needs its sources and questions |
 | 3 | **KYC Rule Map** | The customer-identification rule: verbatim text, authorising statute, who must comply, data collected, retention | Plug-in configured; no real run |
 | 4 | **KYC and the Fourth Amendment** | Chapter with coverage record; evidence and open questions only until a signer confirms | Chapter structure configured |
 | 5 | **CitizenDOGE: spending tables** | Cited totals from official spending data | Totals can be checked; no Quest uses one yet |

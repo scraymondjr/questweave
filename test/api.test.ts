@@ -205,7 +205,7 @@ test("HTTP: the hub listens on loopback only and describes itself in a signed do
   const rules = new Uint8Array(await (await fetch(`${url}/v1/protocol`)).arrayBuffer());
   const text = new TextDecoder().decode(rules);
   for (const word of [...Object.keys(ROUTES), "paused", "suspended", "not_enrolled", "replay", "stale", "wrong_hub"]) expect(text).toContain(word);
-  expect(info.envelope.body.protocol).toEqual({ version: "8", sha256: contentId(rules) });
+  expect(info.envelope.body.protocol).toEqual({ version: "9", sha256: contentId(rules) });
   expect(info.envelope.body).toMatchObject({ api: 1, causes: [{ key: "garden-guide", charter_hash: w.loaded.cause.charterHash }] });
 });
 

@@ -11,7 +11,7 @@ import {
   ulid,
   verifyChain,
 } from "../protocol/index.ts";
-import { SCHEMA, SCHEMA_VERSION } from "./schema.ts";
+import { DESIGN_TABLES, SCHEMA, SCHEMA_VERSION } from "./schema.ts";
 
 /** How long an operation waits for another process's write before failing. */
 const BUSY_TIMEOUT_MS = 5000;
@@ -154,14 +154,19 @@ export class Store {
 
   private migrate(now: number, hubId: string | null): void {
     const version = this.db.query<{ user_version: number }, []>("PRAGMA user_version").get()!.user_version;
-    if (version === SCHEMA_VERSION) {
+    if (version === SCHEMA_VERSION || version === 6) {
       const owner = this.hubId();
       if (hubId !== null && owner !== hubId) throw new Error(`this database belongs to hub ${owner}, not ${hubId}`);
+      if (version === 6) {
+        this.db.run(DESIGN_TABLES);
+        this.db.run(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+        this.log(now, null, "engine", "log.migrate", "log", { schema_version: 6 }, { schema_version: SCHEMA_VERSION });
+      }
       return;
     }
     const tables = this.db.query<{ n: number }, []>("SELECT count(*) AS n FROM sqlite_master WHERE type = 'table'").get()!.n;
     if (version !== 0 || tables > 0) {
-      throw new Error(`database has schema version ${version}; this engine needs ${SCHEMA_VERSION} and migrates only from empty`);
+      throw new Error(`database has schema version ${version}; this engine needs ${SCHEMA_VERSION} and migrates only from empty or from 6`);
     }
     this.db.run(SCHEMA);
     this.db.run(`PRAGMA user_version = ${SCHEMA_VERSION}`);

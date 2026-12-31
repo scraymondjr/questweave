@@ -125,9 +125,9 @@ export class Charter {
   /**
    * Loads a cause from its config. Refused, and the refusal logged, if the
    * charter names no deliverable or is otherwise malformed. Loading the same
-   * charter again returns the existing cause.
+   * charter again returns the existing cause. With `amend` a changed goal is taken over and logged.
    */
-  load(config: CauseConfig): LoadedCause {
+  load(config: CauseConfig, amend = false): LoadedCause {
     const outcome = this.store.write((now) => {
       const refusal = charterRefusal(config);
       let charterHash: string | null = null;
@@ -150,6 +150,7 @@ export class Charter {
       const existing = this.causeByKey(config.key);
       if (existing) {
         if (existing.charter_hash !== charterHash) {
+          if (amend && this.amend(now, existing, config, charterHash)) return this.loaded(existing.id, false);
           return refuse(new QueueError("invalid", `cause ${config.key} is already loaded with a different charter`));
         }
         return this.loaded(existing.id, false);
@@ -176,6 +177,18 @@ export class Charter {
     // Thrown outside the transaction so the logged refusal is kept.
     if (outcome instanceof QueueError) throw outcome;
     return outcome;
+  }
+
+  /** Takes a new goal, or new rules for what its people may add, for a cause at work. What it asks and how answers are checked stay as they were, so what was done still counts. */
+  private amend(now: number, existing: CauseRow, config: CauseConfig, charterHash: string): boolean {
+    const was = this.config(existing.id)!;
+    const fixed = ({ charter: _, followUps: _f, designs: _d, deliverables, ...rest }: CauseConfig) => canonical({ ...rest, deliverables: deliverables.map(({ doneCondition: _c, ...deliverable }) => deliverable) });
+    if (fixed(was) !== fixed(config)) return false;
+    this.store.db.query("UPDATE causes SET charter = ?, charter_hash = ?, config = ? WHERE id = ?").run(config.charter, charterHash, canonical(config), existing.id);
+    for (const { key, doneCondition } of config.deliverables) this.store.db.query("UPDATE deliverables SET done_condition = ? WHERE cause_id = ? AND key = ?").run(doneCondition, existing.id, key);
+    const goals = (c: CauseConfig) => c.deliverables.map((deliverable) => deliverable.doneCondition);
+    this.store.log(now, existing.id, this.actor, "charter.amend", `cause:${existing.uid}`, { charter_hash: existing.charter_hash, done: goals(was) }, { charter_hash: charterHash, charter: config.charter, done: goals(config) });
+    return true;
   }
 
   causeExists(id: number): boolean {

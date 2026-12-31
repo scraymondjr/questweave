@@ -5,8 +5,8 @@
 // moment waits, and the next one goes first.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { Quest } from "../charter/index.ts";
-import { GOAL_TASK, type KeyPair, type SnapshotBody, starters } from "../protocol/index.ts";
+import type { Designs as DesignRules, Quest } from "../charter/index.ts";
+import { ATTACK_TASK, DESIGN_TASK, GOAL_TASK, type KeyPair, type SnapshotBody, starters, WEIGH_TASK } from "../protocol/index.ts";
 import type { SiteQuest } from "../site/index.ts";
 import { exportBundle } from "../surfaces/index.ts";
 import { type Engine, loadPlugin, readApproved, readSources, recordsOf } from "./engine.ts";
@@ -61,10 +61,27 @@ export class Board {
     return this.quests.map(({ key, line, title, place, level, summary, goal, plugin }) => {
       const causeId = this.loaded.get(key);
       const state = causeId === undefined ? (plugin ? "next" : "draft") : this.finished(causeId) ? "finished" : "live";
+      const designs = plugin?.config.designs && this.designsOf(causeId, plugin.config.designs);
       const [progress] = causeId === undefined ? [] : this.engine.allocator.progress(causeId);
       const asked = progress?.total ?? plugin?.config.templates?.length ?? 0;
-      return { key, line, title, place, level, summary, goal, state, reached: causeId !== undefined && this.engine.direction.goal(causeId).reached, answered: progress?.done ?? 0, asked, published: existsSync(join(this.commonsDir, key)), ...this.asksNow(key, causeId) };
+      const waiting = causeId === undefined ? 0 : this.engine.evidence.claims(causeId, ["checked"]).filter((claim) => claim.body.reading).length;
+      return { key, line, title, place, level, summary, goal, state, reached: causeId !== undefined && this.engine.direction.goal(causeId).reached, answered: progress?.done ?? 0, asked, waiting, designs, attackKinds: plugin?.config.designs?.attacks.map((attack) => attack.name) ?? [], published: existsSync(join(this.commonsDir, key)), ...this.asksNow(key, causeId) };
     });
+  }
+
+  private designsOf(causeId: number | undefined, { attacks }: DesignRules): SiteQuest["designs"] {
+    if (causeId === undefined) return [];
+    const { designs } = this.engine;
+    const rows = designs.list(causeId);
+    return designs.ranked(causeId).map((row) => ({
+      ...row.body,
+      state: row.state,
+      number: rows.findIndex((other) => other.id === row.id) + 1,
+      repairs: rows.findIndex((other) => other.uid === row.body.revises) + 1 || null,
+      restsOn: row.body.rests_on.length,
+      survived: designs.survived(causeId, row).length,
+      attacks: designs.attacks(row.id).map(({ kind, state, body }) => ({ name: attacks.find(({ key }) => key === kind)!.name, state, steps: body.steps, effect: body.effect })),
+    }));
   }
 
   /** What it asks, with the questions and sources that were added since it started. */
@@ -89,7 +106,7 @@ export class Board {
       this.say(`${quest.key} waits: ${problems.join("; ")}`);
       return false;
     }
-    const loaded = loadPlugin(this.engine, plugin, texts);
+    const loaded = loadPlugin(this.engine, plugin, texts, true);
     const bad = loaded.snapshots.find((snapshot) => !snapshot.ok);
     if (bad) throw new Error(`Quest ${quest.key}: source ${bad.key} does not verify: ${bad.problems.join("; ")}`);
     loadStarters(this.engine, loaded.cause.causeId);
@@ -103,15 +120,16 @@ export class Board {
    * for a while. One that may not add questions is over once those are settled.
    */
   private finished(causeId: number): boolean {
-    const { store, charter, direction } = this.engine;
+    const { store, charter, direction, designs } = this.engine;
     // Tasks for one person only are tests and offers to propose: they hold nothing up. Nor does a round about the goal that too few people are there for.
     if (store.db.query("SELECT 1 FROM tasks WHERE cause_id = ? AND for_person IS NULL AND type != ? AND state IN ('open', 'leased', 'submitted') LIMIT 1").get(causeId, GOAL_TASK)) return false;
     if (direction.goal(causeId).reached) return true;
-    if (!direction.firstSettled(causeId)) return false;
+    // Without the designs it asks for, a quiet Quest waits for people rather than closing.
+    if (!direction.firstSettled(causeId) || !designs.enough(causeId)) return false;
     if (!charter.config(causeId)!.followUps) return true;
     const { at } = store.db
-      .query<{ at: number | null }, [number]>("SELECT max(r.submitted_at) AS at FROM results r JOIN leases l ON l.id = r.lease_id JOIN tasks t ON t.id = l.task_id WHERE t.cause_id = ? AND t.for_person IS NULL")
-      .get(causeId)!;
+      .query<{ at: number | null }, [number, string, string, string]>("SELECT max(r.submitted_at) AS at FROM results r JOIN leases l ON l.id = r.lease_id JOIN tasks t ON t.id = l.task_id WHERE t.cause_id = ? AND (t.for_person IS NULL OR t.type IN (?, ?, ?))")
+      .get(causeId, DESIGN_TASK, ATTACK_TASK, WEIGH_TASK)!;
     return store.clock() - (at ?? 0) >= QUIET_MS;
   }
 }

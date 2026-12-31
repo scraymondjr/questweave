@@ -5,9 +5,10 @@
 import type { Charter, TaskTemplate } from "../charter/index.ts";
 import { CANARY_PRIORITY, type Checks, isReview, REVIEW_PRIORITY_BONUS, REVIEW_TYPE, type Standing } from "../checks/index.ts";
 import type { Evidence } from "../evidence/index.ts";
-import { contentId, GOAL_TASK, NORMALIZER, PROPOSE_TASK, READING_REVIEW_TASK, SCREEN_TASK } from "../protocol/index.ts";
+import { contentId, GOAL_TASK, isDesignWork, NORMALIZER, PROPOSE_TASK, READING_REVIEW_TASK, SCREEN_TASK } from "../protocol/index.ts";
 import type { LeaseFilter, LeaseQueue, WorkPacket } from "../queue/index.ts";
 import type { Store } from "../store/index.ts";
+import type { Designs } from "./designs.ts";
 import type { Direction } from "./direction.ts";
 
 /** How many times the planner will issue the same template before leaving it to a human. */
@@ -28,6 +29,7 @@ export class Allocator {
     /** How long a review waits for each person drawn for it before the next may take it too. 0: anyone may take it at once. */
     private readonly reviewWaitMs: number,
     private readonly direction: Direction,
+    private readonly designs: Designs,
   ) {}
 
   /**
@@ -132,9 +134,13 @@ export class Allocator {
         if (wants(REVIEW_TYPE) && this.checks.seedCanaryIfDue(causeId, person)) seededOnly.add(REVIEW_TYPE);
         if (wants(READING_REVIEW_TASK) && this.checks.plantIfDue(causeId, person)) seededOnly.add(READING_REVIEW_TASK);
       }
+      // Trusted people take turns between designs, which few may work on, and everything else.
+      const design = () => !this.queue.full(nodeId) && causeIds.some((causeId) => this.designs.offer(causeId, person, wants));
+      if (!this.lastWasDesign(person)) design();
       const next = () => this.queue.leaseNext(nodeId, { ...filter, causeIds, reservedOnly: [...seededOnly], excludeTasks: this.reviewsNotDrawnFor(person, causeIds) });
       const packet = next();
       if (packet || !rights.readings) return packet;
+      if (design()) return next();
       // Nothing else to do: a say in what comes next, or a chance to earn one.
       if (!wants(passed ? PROPOSE_TASK : READING_REVIEW_TASK)) return null;
       for (const causeId of causeIds) {
@@ -143,6 +149,11 @@ export class Allocator {
       }
       return next();
     });
+  }
+
+  private lastWasDesign(person: string): boolean {
+    const last = this.store.db.query<{ type: string }, [string]>("SELECT t.type FROM leases l JOIN tasks t ON t.id = l.task_id WHERE l.person = ? ORDER BY l.id DESC LIMIT 1").get(person);
+    return last !== null && isDesignWork(last.type);
   }
 
   /**

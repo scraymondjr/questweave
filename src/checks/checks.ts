@@ -25,6 +25,9 @@ import {
   type ReviewTrust,
   reviewTrust,
   spoiled,
+  type Tier,
+  type TierRules,
+  tierOf,
   type Trust,
   TRUST_OP,
   type TrustInput,
@@ -92,6 +95,7 @@ export class Checks {
     private readonly evidence: Evidence,
     /** Decides when seeded reviews fall. After a restart the coming gaps are drawn again. */
     private readonly draw: Draw,
+    private readonly tierRules?: TierRules,
   ) {}
 
   // --- Layer 1: deterministic checks ---
@@ -478,6 +482,17 @@ export class Checks {
   /** Whether a person has earned a say in what the swarm works on next. */
   exam(person: string): Exam {
     return exam(this.trustInputs(person));
+  }
+
+  /** The person's level, from their tests and from what others made of their answers. */
+  tier(person: string): Tier {
+    const answers = this.store.db
+      .query<{ status: string; at: number }, [string]>(
+        `SELECT c.status, c.created_at AS at FROM claims c JOIN key_people k ON k.node_id = c.node_id
+         WHERE k.person = ? AND c.status IN ('verified', 'rejected') AND json_extract(c.body, '$.reading') IS NOT NULL`,
+      )
+      .all(person);
+    return tierOf(this.trustInputs(person), answers.map(({ status, at }) => ({ accepted: status === "verified", at })), this.tierRules);
   }
 
   trustInputs(person: string): TrustInput[] {

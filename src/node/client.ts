@@ -6,7 +6,7 @@ import { readNew, sourceText } from "../origin/index.ts";
 import { type ClaimBody, contentId, type Envelope, type KeyPair, open, READING_REVIEW, type ReadingAnswers, readingReviewBody, REVIEW, reviewBody, type Rulebook, seal, type SnapshotBody } from "../protocol/index.ts";
 
 const API_VERSION = 1;
-/** How long to wait when the hub says there are too many requests, and how often to try again. Its count starts afresh every minute. */
+/** How long to wait when the hub says there are too many requests, is starting again or cannot be reached, and how often to try again. */
 const BUSY_WAIT_MS = 10_000;
 const BUSY_TRIES = 12;
 
@@ -33,15 +33,14 @@ export class HubClient {
   }
 
   /** Sends any JSON to a route and returns the reply, after checking the hub signed it. */
-  async send(route: string, envelope: unknown): Promise<Answer> {
+  async send(route: string, envelope: unknown, tries = BUSY_TRIES): Promise<Answer> {
     const post = (body: unknown) => fetch(`${this.url}/v1/${route}`, { method: "POST", body: JSON.stringify(body) });
-    let response = await post(envelope);
-    for (let i = 0; response.status === 429 && i < BUSY_TRIES; i++) {
-      await Bun.sleep(this.busyWaitMs);
+    const response = await this.patiently((again) => {
+      if (!again) return post(envelope);
       // Signed again: the first one may be too old by now.
       const { type, body } = envelope as Envelope<Record<string, unknown>>;
-      response = await post(this.envelope(type, { ...body, ts: Date.now(), nonce: randomBytes(16).toString("base64url") }));
-    }
+      return post(this.envelope(type, { ...body, ts: Date.now(), nonce: randomBytes(16).toString("base64url") }));
+    }, tries);
     const opened = open(await response.json());
     if (!opened.ok || opened.envelope.signer !== this.hubId) throw new Error(`reply to ${route} is not signed by the expected hub`);
     return { status: response.status, body: opened.envelope.body };
@@ -50,13 +49,19 @@ export class HubClient {
   /** The hub's signed description of itself, including the rulebook it runs by. */
   info = () => this.read("hub");
 
-  private async get(path: string): Promise<Response> {
-    let response = await fetch(`${this.url}/v1/${path}`);
-    for (let i = 0; response.status === 429 && i < BUSY_TRIES; i++) {
+  private get = (path: string): Promise<Response> => this.patiently(() => fetch(`${this.url}/v1/${path}`));
+
+  /** Asks again after a wait while the hub is busy or away, so that one lost connection does not end a node. */
+  private async patiently(ask: (again: boolean) => Promise<Response>, tries = BUSY_TRIES): Promise<Response> {
+    for (let i = 0; ; i++) {
+      try {
+        const response = await ask(i > 0);
+        if (i >= tries || ![429, 502, 503, 504].includes(response.status)) return response;
+      } catch (error) {
+        if (i >= tries) throw error;
+      }
       await Bun.sleep(this.busyWaitMs);
-      response = await fetch(`${this.url}/v1/${path}`);
     }
-    return response;
   }
 
   private async read(path: string): Promise<Record<string, unknown>> {
@@ -68,7 +73,7 @@ export class HubClient {
   register = (declared: Record<string, unknown>, follows?: Rulebook) =>
     this.send("register", this.envelope("Register", { declared, follows, attestation: "I run this under my own provider terms." }));
   leaseNext = (filter: { causes?: string[]; types?: string[]; exclude?: string[] } = {}) => this.send("lease/next", this.envelope("LeaseRequest", filter));
-  heartbeat = (lease: string) => this.send("lease/heartbeat", this.envelope("Heartbeat", { lease }));
+  heartbeat = (lease: string) => this.send("lease/heartbeat", this.envelope("Heartbeat", { lease }), 0); // the next one follows soon
   release = (lease: string, reason: string) => this.send("lease/release", this.envelope("Release", { lease, reason }));
   result = (lease: string, payload: unknown, model: string, modelVersion: string) =>
     this.send("result", this.envelope("Result", { lease, payload, model, model_version: modelVersion }));

@@ -13,6 +13,7 @@ import {
 import type { LeaseQueue } from "../queue/index.ts";
 import type { Store } from "../store/index.ts";
 import { MAX_TASKS_PER_TEMPLATE, templateGroup } from "./allocator.ts";
+import type { Designs } from "./designs.ts";
 
 /** Proposals a person may have that came to nothing yet. Every answered one allows one more. */
 export const UNANSWERED_ALLOWED = 2;
@@ -50,6 +51,7 @@ export class Direction {
     private readonly checks: Checks,
     private readonly standing: Standing,
     private readonly draw: Draw,
+    private readonly designs: Designs,
   ) {}
 
   proposals(causeId: number): ProposalRow[] {
@@ -341,8 +343,9 @@ export class Direction {
   private checkGoal(causeId: number): void {
     const last = this.store.db.query<{ id: number; answers: number; state: string }, [number]>("SELECT id, answers, state FROM goal_checks WHERE cause_id = ? ORDER BY id DESC LIMIT 1").get(causeId);
     if (last?.state === "open") return this.settleGoal(causeId, last.id);
-    if (last?.state === "reached" || !this.firstSettled(causeId)) return;
-    const answers = this.evidence.claims(causeId, ["verified"]).filter((claim) => claim.body.reading).length;
+    if (last?.state === "reached" || !this.firstSettled(causeId) || !this.designs.enough(causeId)) return;
+    // A new design is news as a new answer is.
+    const answers = this.evidence.claims(causeId, ["verified"]).filter((claim) => claim.body.reading).length + this.designs.list(causeId).length;
     const more = answers - (last?.answers ?? 0);
     const idle = () => this.proposals(causeId).every((row) => row.state === "refused" || (row.state === "adopted" && this.done(row)));
     if (more < 1 || (more < GOAL_STEP && !idle())) return;
@@ -353,6 +356,7 @@ export class Direction {
   /** Enough who say yes end the Quest; as many who say no as refuse a claim do not. Each other answer brings in one more person. */
   private settleGoal(causeId: number, id: number): void {
     this.store.write((now) => {
+      if (this.store.db.query<{ state: string }, [number]>("SELECT state FROM goal_checks WHERE id = ?").get(id)!.state !== "open") return;
       const asked = this.store.db
         .query<{ task: number; reached: string | null; state: string }, [number]>("SELECT t.id AS task, g.reached, t.state FROM goal_answers g JOIN tasks t ON t.uid = g.task_uid WHERE g.check_id = ?")
         .all(id);
@@ -360,8 +364,9 @@ export class Direction {
       const [yes, no, unsure] = [said("yes"), said("no"), said(CANNOT_TELL)];
       const stuck = asked.some((row) => row.state === "parked");
       const config = this.charter.config(causeId)!;
-      if (yes >= GOAL_AGREE || no >= config.review!.reviewers || unsure >= MAX_CANNOT_TELL || stuck) {
-        const state = yes >= GOAL_AGREE ? "reached" : "short";
+      if (yes >= GOAL_AGREE || no >= config.review!.reviewers || unsure >= MAX_CANNOT_TELL || stuck || !this.designs.enough(causeId)) {
+        // A design may have fallen since they were asked.
+        const state = yes >= GOAL_AGREE && this.designs.enough(causeId) ? "reached" : "short";
         this.store.db.query("UPDATE goal_checks SET state = ? WHERE id = ?").run(state, id);
         this.store.log(now, causeId, "engine", "goal.close", `goal:${id}`, { state: "open" }, { state, yes, no, cannot_tell: unsure });
         for (const row of asked) if (row.state === "open" || row.state === "parked") this.queue.closeTask(row.task, "cancelled", "the round is settled", "engine");
@@ -378,7 +383,7 @@ export class Direction {
           spec: {
             instruction: "Say whether the answers so far, taken together, reach the goal. If not, say in one line what is missing.",
             role: GOAL_TASK,
-            params: { goal: this.goalText(causeId), answers: readings.slice(-SHOWN) },
+            params: { goal: this.goalText(causeId), answers: readings.slice(-SHOWN), designs: this.rankedDesigns(causeId) },
           },
         });
         this.store.db.query("INSERT INTO goal_answers (task_uid, check_id) VALUES (?, ?)").run(this.taskUid(taskId), id);
@@ -393,6 +398,12 @@ export class Direction {
       const open = this.store.db.query<{ id: number }, [number]>("SELECT t.id FROM screenings s JOIN tasks t ON t.uid = s.task_uid WHERE s.proposal_id = ? AND t.state IN ('open', 'parked')").all(row.id);
       for (const { id } of open) this.queue.closeTask(id, "cancelled", "the proposal is settled", "engine");
     });
+  }
+
+  /** Those that stand, the best first; undefined if the Quest asks for none. */
+  private rankedDesigns(causeId: number): { title: string; how: string }[] | undefined {
+    if (!this.charter.config(causeId)!.designs) return undefined;
+    return this.designs.ranked(causeId).filter((design) => design.state === "standing").map(({ body }) => ({ title: body.title, how: body.how }));
   }
 
   private goalText(causeId: number): string {

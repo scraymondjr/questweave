@@ -3,6 +3,7 @@
 export * from "./bundle.ts";
 export * from "./canonical.ts";
 export * from "./chain.ts";
+export * from "./design.ts";
 export * from "./envelope.ts";
 export * from "./extract.ts";
 export * from "./hash.ts";
@@ -18,5 +19,6 @@ export * from "./starter.ts";
 export * from "./proposal.ts";
 export * from "./table.ts";
 export * from "./text.ts";
+export * from "./tier.ts";
 export * from "./trust.ts";
 export * from "./ulid.ts";

@@ -2,13 +2,13 @@
 // plug-ins into the core; no core layer imports a cause.
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Allocator, Direction } from "../allocation/index.ts";
+import { Allocator, Designs, Direction } from "../allocation/index.ts";
 import type { CauseConfig, LoadedCause } from "../charter/index.ts";
 import { Charter } from "../charter/index.ts";
 import { Checks, Standing } from "../checks/index.ts";
 import { Evidence, readManifest, snapshotBody, type SnapshotCheck, verifySnapshot } from "../evidence/index.ts";
 import { sourceText } from "../origin/index.ts";
-import { type Draw, generateKeyPair, isKeyId, type KeyPair, READING_TASK, secretDraw } from "../protocol/index.ts";
+import { type Draw, generateKeyPair, isKeyId, type KeyPair, READING_TASK, secretDraw, type TierRules } from "../protocol/index.ts";
 import { LeaseQueue, type QueuePolicy } from "../queue/index.ts";
 import { type Clock, Store } from "../store/index.ts";
 import { type PlantedSet, readPlanted, unusable } from "./planted.ts";
@@ -29,20 +29,22 @@ export interface Engine {
   checks: Checks;
   standing: Standing;
   direction: Direction;
+  designs: Designs;
   allocator: Allocator;
 }
 
-export function openEngine(path: string, options: { ttlMs: number; policy?: Partial<QueuePolicy>; clock?: Clock; hubId?: string; actor?: string; reviewWaitMs?: number; draw?: Draw }): Engine {
+export function openEngine(path: string, options: { ttlMs: number; policy?: Partial<QueuePolicy>; clock?: Clock; hubId?: string; actor?: string; reviewWaitMs?: number; draw?: Draw; tierRules?: TierRules }): Engine {
   const store = new Store(path, { clock: options.clock, hubId: options.hubId });
   const charter = new Charter(store, options.actor);
   const queue = new LeaseQueue(store, charter, { ttlMs: options.ttlMs, policy: options.policy, actor: options.actor });
   const evidence = new Evidence(store, charter);
   const draw = options.draw ?? secretDraw();
-  const checks = new Checks(store, charter, queue, evidence, draw);
+  const checks = new Checks(store, charter, queue, evidence, draw, options.tierRules);
   const standing = new Standing(store, queue, checks);
-  const direction = new Direction(store, charter, queue, evidence, checks, standing, draw);
-  const allocator = new Allocator(store, charter, queue, evidence, checks, standing, options.reviewWaitMs ?? options.ttlMs, direction);
-  return { store, charter, queue, evidence, checks, standing, direction, allocator };
+  const designs = new Designs(store, charter, queue, evidence, checks, standing, draw);
+  const direction = new Direction(store, charter, queue, evidence, checks, standing, draw, designs);
+  const allocator = new Allocator(store, charter, queue, evidence, checks, standing, options.reviewWaitMs ?? options.ttlMs, direction, designs);
+  return { store, charter, queue, evidence, checks, standing, direction, designs, allocator };
 }
 
 /** What a cause plug-in module exports. */
@@ -89,8 +91,8 @@ export async function readSources(engine: Engine, plugin: Plugin): Promise<{ tex
  * hashes, then the first plan. A snapshot that does not verify is not pinned.
  * `texts` are those that were read at their sources, by content id.
  */
-export function loadPlugin(engine: Engine, plugin: Plugin, texts = new Map<string, Uint8Array>()): LoadedPlugin {
-  const cause = engine.charter.load(plugin.config);
+export function loadPlugin(engine: Engine, plugin: Plugin, texts = new Map<string, Uint8Array>(), amend = false): LoadedPlugin {
+  const cause = engine.charter.load(plugin.config, amend);
   const dir = join(ROOT, plugin.snapshots);
   const records = recordsOf(plugin);
   const unsafe = plugin.config.templates?.find((t) => records.some((record) => record.key === t.source && record.not_safe_to_quote));

@@ -4,6 +4,8 @@
 // wrong quote is refused with a reason and never repaired.
 import {
   answersProblem,
+  type Attack,
+  attackProblem,
   checkersFor,
   checkQuoteOffset,
   checkReadingQuotes,
@@ -11,6 +13,11 @@ import {
   CLAIM,
   type ClaimBody,
   claimProblem,
+  type Design,
+  DESIGN_PARTS,
+  type DesignOffer,
+  designProblem,
+  weighProblem,
   NORMALIZER,
   normalizeText,
   NOT_ANSWERED,
@@ -184,20 +191,21 @@ export function screeningFrom(reply: Record<string, unknown>, spec: TaskSpec): C
 
 /** Whether the answers so far reach the goal. */
 export function goalRequest(spec: TaskSpec, problem?: string) {
-  const { goal, answers } = spec.params!;
+  const { goal, answers, designs } = spec.params!;
   return {
     format: FORMAT,
     kind: "goal",
     directions: [
       DATA_RULE,
       "untrusted_data.goal says when a piece of research is done. untrusted_data.answers are the questions answered so far, each checked against its source.",
+      ...(designs ? ["untrusted_data.designs are the designs that held against every kind of attack, the one that held up best first. How they rank is counted from the attacks and is not for you to decide."] : []),
       "Say whether the answers, taken together, reach the goal: whether a reader who wanted what the goal promises would now have it. Look only at that, not whether you like the goal or could think of more to ask.",
       "reached is yes, no or cannot_tell. After a no, missing says in one line the most important thing still missing. Otherwise it is an empty text.",
       "Reply with one JSON object and nothing else.",
     ],
     reply: { reached: "yes, no or cannot_tell", missing: "text", ...REPORT },
     ...(problem === undefined ? {} : { problem_with_previous_reply: problem }),
-    untrusted_data: { goal, answers },
+    untrusted_data: { goal, answers, designs },
   };
 }
 
@@ -205,6 +213,103 @@ export function goalFrom(reply: Record<string, unknown>): Checked<GoalAnswer> {
   const { reached, missing } = reply;
   const problem = goalProblem({ reached, missing });
   return problem ? no(problem) : { ok: true, value: { reached, missing } as GoalAnswer };
+}
+
+const DESIGN_RULE =
+  "This is a public study of rules and designs on paper. Name no real company, account or service as a target, and give no way to defeat a system in use today.";
+type Seen = { goal: string; design: Design; answers: DesignOffer["answers"]; kind: { name: string; aim: string }; attack: Attack; questions: { key: string; question: string }[] };
+const numbered = (answers: DesignOffer["answers"]) => answers.map(({ question, result }, i) => ({ number: i + 1, question, result }));
+
+/** A task that asks for a design. */
+export function designRequest(spec: TaskSpec, problem?: string) {
+  const { goal, answers, designs } = spec.params as unknown as DesignOffer;
+  return {
+    format: FORMAT,
+    kind: "design",
+    directions: [
+      DATA_RULE,
+      DESIGN_RULE,
+      "Propose one design that reaches untrusted_data.goal. Others will attack it, and one attack that works breaks it. Be concrete enough that somebody could build it: name each party, what it does and what it is trusted with.",
+      "untrusted_data.earlier_answers are checked answers from sources. In rests_on give the number of each one the design builds on, at least one. Claim nothing about the world that they do not support; say so if something is only assumed.",
+      "untrusted_data.designs are the designs so far. Repeat none. If you can repair a broken one so that what broke it no longer works, give its number in repairs; else set repairs to null.",
+      ...DESIGN_PARTS.map(({ key, asks }) => `${key}: ${asks}. Plain sentences, at most 1200 characters.`),
+      "title is one line of at most 120 characters that says what is different about it.",
+      "If you have no design worth attacking, reply with title set to null.",
+      "Reply with one JSON object and nothing else.",
+    ],
+    reply: { title: "text or null", ...Object.fromEntries(DESIGN_PARTS.map(({ key }) => [key, "text"])), rests_on: [1], repairs: "number or null", ...REPORT },
+    ...(problem === undefined ? {} : { problem_with_previous_reply: problem }),
+    untrusted_data: { goal, earlier_answers: numbered(answers), designs: designs.map(({ state, design, broken_by }, i) => ({ number: i + 1, state, title: design.title, how: design.how, weak: design.weak, broken_by })) },
+  };
+}
+
+export function designFrom(reply: Record<string, unknown>, spec: TaskSpec): Checked<Design> {
+  const offer = spec.params as unknown as DesignOffer;
+  const pick = <T>(list: T[], n: unknown): T | undefined => (Number.isInteger(n) ? list[(n as number) - 1] : undefined);
+  const { rests_on, repairs } = reply;
+  if (!Array.isArray(rests_on) || rests_on.length === 0 || rests_on.some((n) => !pick(offer.answers, n))) return no(`rests_on must list at least one number from 1 to ${offer.answers.length}`);
+  const broken = typeof repairs === "number" ? pick(offer.designs, repairs) : undefined;
+  if (typeof repairs === "number" && broken?.state !== "broken") return no("repairs must be the number of a broken design, or null");
+  const trimmed = (value: unknown) => (typeof value === "string" ? value.trim() : value);
+  const design = {
+    title: trimmed(reply.title), ...Object.fromEntries(DESIGN_PARTS.map(({ key }) => [key, trimmed(reply[key])])),
+    rests_on: [...new Set(rests_on)].map((n) => pick(offer.answers, n)!.id), ...(broken ? { revises: broken.id } : {}),
+  };
+  const problem = designProblem(design, offer);
+  return problem ? no(problem) : { ok: true, value: design as unknown as Design };
+}
+
+/** A task that asks to defeat somebody's design. */
+export function attackRequest(spec: TaskSpec, problem?: string) {
+  const { goal, design, answers, kind } = spec.params as unknown as Seen;
+  return {
+    format: FORMAT,
+    kind: "attack",
+    directions: [
+      DATA_RULE,
+      DESIGN_RULE,
+      `untrusted_data.design is a design that should reach untrusted_data.goal. Try to defeat it, only with this kind of attack: ${kind.name}. ${kind.aim}`,
+      "Take the design as it is written. Look for the strongest attack you can find; think of who would do it, what they need and what it costs them. Do not assume that a party breaks the rules unless the design relies on it not to.",
+      "works is yes only if you believe the attack succeeds and hits the design harder than what it would replace. Others will decide that. Then steps says how, in order, and effect what it achieves.",
+      "If nothing works, works is no, steps says what you tried and why the design holds, and effect is an empty text. That is a good answer.",
+      "Plain sentences, at most 1200 characters each.",
+      "Reply with one JSON object and nothing else.",
+    ],
+    reply: { works: "yes or no", steps: "text", effect: "text", ...REPORT },
+    ...(problem === undefined ? {} : { problem_with_previous_reply: problem }),
+    untrusted_data: { goal, design, earlier_answers: numbered(answers) },
+  };
+}
+
+export function attackFrom(reply: Record<string, unknown>): Checked<Attack> {
+  const attack = { works: reply.works, steps: typeof reply.steps === "string" ? reply.steps.trim() : reply.steps, effect: typeof reply.effect === "string" ? reply.effect.trim() : reply.effect };
+  const problem = attackProblem(attack);
+  return problem ? no(problem) : { ok: true, value: attack as Attack };
+}
+
+/** A task that asks whether an attack works. */
+export function weighRequest(spec: TaskSpec, problem?: string) {
+  const { goal, design, answers, kind, attack, questions } = spec.params as unknown as Seen;
+  return {
+    format: FORMAT,
+    kind: "weigh",
+    directions: [
+      DATA_RULE,
+      DESIGN_RULE,
+      `untrusted_data.attack is meant to defeat untrusted_data.design by this kind of attack: ${kind.name}. ${kind.aim} It may work or not. The design should reach untrusted_data.goal.`,
+      ...questions.map(({ key, question }, i) => `Question ${i + 1}, ${key}: ${question}`),
+      "Answer each with yes, no or cannot_tell. Do not give an overall view.",
+      "Reply with one JSON object and nothing else.",
+    ],
+    reply: { answers: Object.fromEntries(questions.map(({ key }) => [key, "yes, no or cannot_tell"])), ...REPORT },
+    ...(problem === undefined ? {} : { problem_with_previous_reply: problem }),
+    untrusted_data: { goal, design, earlier_answers: numbered(answers), attack: { steps: attack.steps, effect: attack.effect } },
+  };
+}
+
+export function weighingFrom(reply: Record<string, unknown>): Checked<ScreenAnswers> {
+  const problem = weighProblem(reply.answers);
+  return problem ? no(problem) : { ok: true, value: reply.answers as ScreenAnswers };
 }
 
 /** The four questions about a reading. No overall view is asked for: code works that out from the answers. */

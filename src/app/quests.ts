@@ -4,7 +4,7 @@ import type { CauseConfig, Quest, QuestLine } from "../charter/index.ts";
 
 /** One reading for each question, and room for the swarm to add follow-ups of its own. */
 export function questsOf({ name, instruction, promise, evidenceType, intendedUsers, quests }: QuestLine): Quest[] {
-  return quests.map(({ questions, snapshots, ...quest }) => {
+  return quests.map(({ questions, snapshots, designs, ...quest }) => {
     if (!questions || !snapshots) return { ...quest, line: name };
     if (!quest.goal) throw new Error(`Quest ${quest.key} does not say when it is done`);
     const config: CauseConfig = {
@@ -27,6 +27,7 @@ export function questsOf({ name, instruction, promise, evidenceType, intendedUse
       rubric: { id: "terms-in-quote@1", question: "Does the quoted line contain every term the proposition says it mentions? Answer supported or not_supported.", answers: ["supported", "not_supported"], accept: "supported" },
       review: { reviewers: 2, canaryEvery: 3, decoys: ["lighthouse", "accordion"] },
       followUps: { deliverable: "findings", atOnce: 20 },
+      ...(designs ? { designs } : {}),
       templates: questions.map(([key, , source, question]) => ({ key, type: "reading", parts: [key], source, evidenceType, class: "S", branch: quest.key, instruction, params: { question } })),
       extra: { line: name, place: quest.place, level: quest.level, signer: "None named. This Quest makes no judgment of its own; one may not be published without a named signer." },
     };

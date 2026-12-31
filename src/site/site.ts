@@ -7,6 +7,22 @@ import { join } from "node:path";
 import { PROJECT_NAME } from "../name.ts";
 import { questMap } from "./map.ts";
 
+export interface SiteDesign {
+  number: number;
+  title: string;
+  how: string;
+  stops: string;
+  holds: string;
+  weak: string;
+  state: "open" | "standing" | "broken";
+  /** Number of the broken design it repairs. */
+  repairs: number | null;
+  /** How many checked answers it rests on. Not which: they may come back as tests. */
+  restsOn: number;
+  survived: number;
+  attacks: { name: string; state: "pending" | "landed" | "held" | "void"; steps: string; effect: string }[];
+}
+
 export interface SiteQuest {
   key: string;
   line: string;
@@ -20,6 +36,11 @@ export interface SiteQuest {
   state: "live" | "next" | "draft" | "finished";
   answered: number;
   asked: number;
+  /** Answers in that others still have to review. */
+  waiting: number;
+  /** For a Quest that asks for designs too: the one that held up best first. */
+  designs?: SiteDesign[];
+  attackKinds: string[];
   /** Whether people agreed that its goal is reached. A Quest that went quiet is over without that. */
   reached: boolean;
   /** Whether its findings can be read. */
@@ -88,7 +109,7 @@ const more = (quest: SiteQuest) => {
   const n = quest.questions.filter(({ name }) => name === null).length;
   return n === 0 ? "" : `<li><span>${n} more, added by the swarm</span></li>`;
 };
-const count = (quest: SiteQuest) => `Answered <b>${quest.answered} of ${quest.asked}</b>`;
+const count = (quest: SiteQuest) => `Answered <b>${quest.answered} of ${quest.asked}</b>${quest.waiting > 0 ? `, <b>${quest.waiting}</b> in review` : ""}`;
 const where = (quest: SiteQuest) => `${esc(quest.line)}, ${esc(quest.place)}`;
 const file = (s: SiteInput, path: string) => `${esc(s.repository)}/blob/main/${path}`;
 const pennant = (n: number) => `<span class="pennant" aria-hidden="true">${n}</span>`;
@@ -182,7 +203,7 @@ function strip(s: SiteInput, quest: SiteQuest, n: number): string {
 <div class="rhead">${pennant(n)}
 <div><h3>${linkTo(quest)}</h3><p>${where(quest)}</p></div>
 <span class="n">${count(quest)}</span></div>
-<ol class="stops">${quest.questions.flatMap(({ name }) => (name ? `<li><span>${esc(name)}</span></li>` : [])).join("")}${more(quest)}<li class="goal"><span><b>Done when</b> ${esc(quest.goal)}</span></li></ol>
+<ol class="stops">${quest.questions.flatMap(({ name }) => (name ? `<li><span>${esc(name)}</span></li>` : [])).join("")}${more(quest)}${quest.designs ? "<li><span><b>Then</b> design replacements, attack them and rank what is left</span></li>" : ""}<li class="goal"><span><b>Done when</b> ${esc(quest.goal)}</span></li></ol>
 </article>`;
 }
 
@@ -232,17 +253,40 @@ function questPage(s: SiteInput, quest: SiteQuest): string {
 </div>
 <div class="wrap split">
 <div>
-<h2>Questions</h2>
+${quest.designs ? designs(quest, quest.designs) : ""}<h2>Questions</h2>
 <p class="sub">${count(quest)}</p>
 ${asked.join("\n")}
 </div>
 <aside>
-<div class="box"><h2>Done when</h2><p>${esc(cap(quest.goal ?? ""))}.</p><p class="soft">Three people's nodes must agree on that. Until then the swarm adds questions. If nobody adds anything for 7 days, the Quest closes with what it has. Findings are published together at the end.${quest.state === "live" ? ' Answers need people: <a href="/run-a-node">run a node</a>.' : ""}</p></div>
+<div class="box"><h2>Done when</h2><p>${esc(cap(quest.goal ?? ""))}.</p><p class="soft">Three people's nodes must agree on that. Until then the swarm adds questions. ${quest.designs ? "It stays open until enough designs stand." : "If nobody adds anything for 7 days, the Quest closes with what it has."} Findings are published together at the end.${quest.state === "live" ? ' Answers need people: <a href="/run-a-node">run a node</a>.' : ""}</p></div>
 <div class="box"><h2>Sources</h2>
 <p class="small soft">Read at the publisher. The fingerprint is a code made from the text on the day given, so anyone can tell if it has changed.</p>
 <ul class="sources">${quest.sources.map((source) => `<li><a href="${esc(source.url)}" rel="nofollow">${esc(source.title)}</a><p class="small soft">Read on ${esc(source.retrieved)}</p><p class="print">${esc(source.fingerprint)}</p></li>`).join("")}</ul></div>
 </aside>
 </div>`;
+}
+
+const DESIGN_STATE = { open: "Under attack", standing: "Standing", broken: "Broken" };
+const ATTACK_STATE = { pending: "Being judged", landed: "Works", held: "Failed", void: "Undecided, does not count" };
+
+/** Every design in order of rank, with what was tried on it. */
+function designs(quest: SiteQuest, list: SiteDesign[]): string {
+  const said = (title: string, text: string) => `<dt>${title}</dt><dd>${esc(text)}</dd>`;
+  const one = (design: SiteDesign, i: number) => `<article class="design ${design.state}" id="design-${design.number}">
+<p class="part">${design.state === "broken" ? "Out" : `Rank ${i + 1}`}, design ${design.number}${design.repairs ? `, repairs <a href="#design-${design.repairs}">design ${design.repairs}</a>` : ""}</p>
+<h3>${esc(design.title)}</h3>
+<p class="where"><span class="badge">${DESIGN_STATE[design.state]}</span><span>Survived ${design.survived} of ${quest.attackKinds.length} kinds of attack. Rests on ${design.restsOn} checked ${design.restsOn === 1 ? "answer" : "answers"}</span></p>
+<p>${esc(design.how)}</p>
+<details><summary>How it does the job, who holds what, and its weakest point</summary><dl>${said("How it does the job", design.stops)}${said("Who holds what about a user", design.holds)}${said("Weakest point, by its author", design.weak)}</dl></details>
+${design.attacks.length === 0 ? "" : `<ul class="attacks">${design.attacks.map(({ name, state, steps, effect }) => `<li class="${state}"><details><summary><b>${esc(name)}</b><span>${ATTACK_STATE[state]}</span></summary><p>${esc(steps)}</p>${effect ? `<p>${esc(effect)}</p>` : ""}</details></li>`).join("")}</ul>`}
+</article>`;
+  const standing = list.filter((design) => design.state === "standing").length;
+  return `<h2>Ranked designs</h2>
+<p class="sub">${list.length === 0 ? "None yet. They start once there are checked answers to build on and nodes trusted enough to design." : `<b>${standing}</b> standing, <b>${list.filter((design) => design.state === "open").length}</b> under attack, <b>${list.filter((design) => design.state === "broken").length}</b> broken`}</p>
+<p>Each design is attacked in ${quest.attackKinds.length} ways: ${quest.attackKinds.map((name) => esc(name.charAt(0).toLowerCase() + name.slice(1))).join("; ")}. An attack that two other people's nodes agree works breaks it. The rest are ranked by the kinds of attack they survived, then by how many attacks failed. Nobody votes on the order.</p>
+<p class="small soft">Only <a href="/node-trust">trusted people's nodes</a> design, attack and decide. AI models wrote all of it; it is not advice.</p>
+${list.map(one).join("\n")}
+`;
 }
 
 const REVIEW_QUESTIONS = [

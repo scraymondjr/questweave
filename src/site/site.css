@@ -248,6 +248,20 @@ code { font: 0.9em var(--mono); overflow-wrap: anywhere; }
 td code, th code { white-space: nowrap; }
 .facts { margin: 0; padding-left: 20px; }
 .facts li { margin-top: 6px; }
+.design + h2 { margin-top: 56px; }
+.small + h2 { margin-top: 56px; }
+.design { margin-top: 32px; padding: 22px 24px; border: 1px solid var(--line); border-radius: 10px; }
+.design h3 { margin-top: 4px; font-size: 22px; }
+.design > p, .design details p { margin-top: 12px; overflow-wrap: anywhere; }
+.design.broken h3 { text-decoration: line-through; text-decoration-thickness: 1px; }
+.design details { margin-top: 14px; }
+.design dt { margin-top: 12px; font-weight: 700; }
+.design dd { margin: 4px 0 0; }
+.attacks { list-style: none; margin: 18px 0 0; padding: 0; }
+.attacks li { border-top: 1px solid var(--line); padding: 10px 0; }
+.attacks details { margin: 0; }
+.attacks summary span { margin-left: 10px; }
+.attacks .landed summary span { font-weight: 700; text-decoration: underline; }
 .doc { max-width: 920px; padding-top: 24px; padding-bottom: 72px; }
 .doc h2 { margin-top: 52px; font-size: 26px; }
 .doc p { margin-top: 12px; }

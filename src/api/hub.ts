@@ -2,10 +2,10 @@
 // that changes state is a signed envelope from a registered node key; the hub
 // verifies it, applies it, and answers with an envelope signed by its own key.
 // The hub only ever answers: it never calls a node and never calls another hub.
-import type { Allocator, Direction } from "../allocation/index.ts";
+import type { Allocator, Designs, Direction } from "../allocation/index.ts";
 import { type Checks, isReview, type PersonStatus, type Standing } from "../checks/index.ts";
 import type { Evidence } from "../evidence/index.ts";
-import { asRulebook, canonical, CLAIM, type ClaimBody, contentId, type Envelope, GOAL_TASK, isKeyId, type KeyPair, objectId, open, PROPOSE_TASK, type ReadingAnswers, READING_REVIEW, readingReviewBody, REVIEW, reviewBody, type Rulebook, rulebook, SCREEN_TASK, seal, type SnapshotBody, verifyText } from "../protocol/index.ts";
+import { asRulebook, canonical, CLAIM, type ClaimBody, contentId, type Envelope, GOAL_TASK, isDesignWork, isKeyId, type KeyPair, objectId, open, PROPOSE_TASK, type ReadingAnswers, READING_REVIEW, readingReviewBody, REVIEW, reviewBody, type Rulebook, rulebook, SCREEN_TASK, seal, type SnapshotBody, verifyText } from "../protocol/index.ts";
 import type { LeaseQueue, WorkPacket } from "../queue/index.ts";
 import type { Store } from "../store/index.ts";
 
@@ -54,6 +54,7 @@ export interface HubParts {
   checks: Checks;
   standing: Standing;
   direction: Direction;
+  designs: Designs;
   allocator: Allocator;
   key: KeyPair;
   /**
@@ -263,7 +264,7 @@ export class Hub {
     const follows = said && canonical(said);
     const changed = store.db.query("UPDATE nodes SET follows = ? WHERE node_id = ? AND follows IS NOT ?1").run(follows, node).changes;
     if (changed) store.log(now, null, node, "node.follow", `node:${node}`, null, { protocol: said });
-    return { node, registered: true, new: added > 0 };
+    return { node, registered: true, new: added > 0, tier: this.parts.checks.tier(store.personOf(node)) };
   }
 
   private leaseNext(node: string, body: Record<string, unknown>): Record<string, unknown> {
@@ -284,7 +285,7 @@ export class Hub {
    * answer goes to the review queue. Notes stay in the stored result.
    */
   private result(node: string, body: Record<string, unknown>, sig: string, signed: string): Record<string, unknown> {
-    const { store, queue, evidence, checks, allocator, direction } = this.parts;
+    const { store, queue, evidence, checks, allocator, direction, designs } = this.parts;
     const leaseUid = String(body.lease);
     const payload = (typeof body.payload === "object" && body.payload !== null ? body.payload : {}) as Record<string, unknown>;
     // A review also carries a signature over the short statement that a bundle publishes.
@@ -324,6 +325,8 @@ export class Hub {
       receipt.screening = direction.screen({ causeId: task.causeId, taskId: task.taskId, taskUid: task.taskUid, nodeId: node, answers: payload.answers });
     } else if (task.type === GOAL_TASK) {
       receipt.goal = direction.sayGoal({ causeId: task.causeId, taskId: task.taskId, taskUid: task.taskUid, nodeId: node, answer: payload.goal });
+    } else if (isDesignWork(task.type)) {
+      receipt[task.type] = designs.record({ causeId: task.causeId, taskId: task.taskId, type: task.type, group: task.replicaGroup!, nodeId: node, given: payload });
     } else {
       const proposed = Array.isArray(payload.claims) ? payload.claims.slice(0, MAX_CLAIMS_PER_RESULT) : [];
       const params = task.spec?.params;

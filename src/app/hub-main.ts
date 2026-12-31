@@ -47,10 +47,12 @@ if (openRegistration) {
 const dir = need(args, "data");
 mkdirSync(dir, { recursive: true });
 const paths = dataPaths(dir);
+/** A development hub is for trying things out: it has no ten answers and three days to wait for. */
+const TRIAL_TIER_RULES = { accepted: 2, share: 0.5, days: 1 };
 const key = loadOrCreateKey(paths.key);
 const ttlMs = Number(args.ttl ?? 600_000);
 const maxLeaseMs = args["max-lease"] === undefined ? ttlMs * 12 : Number(args["max-lease"]);
-const engine = openEngine(paths.db, { ttlMs, hubId: key.id, policy: { ...HUB_POLICY, maxLeaseMs } });
+const engine = openEngine(paths.db, { ttlMs, hubId: key.id, policy: { ...HUB_POLICY, maxLeaseMs }, tierRules: openRegistration ? TRIAL_TIER_RULES : undefined });
 /** What is worked on, as the ready line reports it. */
 let working: Record<string, unknown>;
 let board: Board | undefined;

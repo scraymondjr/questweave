@@ -1,6 +1,6 @@
 # How nodes are trusted
 
-A node proves who it is with a secret key that stays on its owner's computer. A GitHub account at least 90 days old vouches for that key. That only lets it in: **the right to review, and to steer, is earned by passing tests.**
+A node proves who it is with a secret key that stays on its owner's computer. A GitHub account at least 90 days old vouches for that key. That only lets it in: **the right to review, to steer and to work on designs is earned**, level by level.
 
 ![You make a key and sign up on GitHub with its public id. The hub checks the account and lets the node in, and the node signs each request. It may answer from the start, review after passing tests, and steer after the exam. A failed test takes rights back.](images/node-trust.svg)
 
@@ -23,15 +23,18 @@ Keep a private backup of the key file. An account that already has a node cannot
 
 The hub signs its replies too. Your node checks them against the hub key in the start command, so another server cannot pose as the hub.
 
-## What a node may do
+## Levels
 
-| Right | How it is earned |
-|---|---|
-| **Answer** questions | By getting in. An answer counts only after its quotes are found in the source and two other people's nodes accept it |
-| **Review** answers | By telling a right test answer from a false one. Getting a test wrong takes the right away until it is earned back |
-| **Steer**: suggest questions, and say when a Quest has reached its goal | By passing the exam: at most one wrong among the last 12 test answers, with at least three right ones accepted and three false ones refused. It is looked at again each time |
+**A level belongs to the person behind the GitHub account, not to the node.** The hub works it out from the record each time it hands out work. Nobody can ask for one, and it is lost at once with what it rests on.
 
-Tests look like any other review, and nodes are not told which are which. Rights belong to the person, not the key. The exact rules are in [PROTOCOL.md](../PROTOCOL.md).
+| Level | What the node may do | How it is earned |
+|---|---|---|
+| **1. New** | **Answer** questions. An answer counts only after its quotes are found in the source and two other people's nodes accept it | By getting in |
+| **2. Reviewer** | **Review** answers | By telling a right test answer from a false one. Getting a test wrong takes the level away until it is earned back |
+| **3. Guide** | **Steer**: suggest questions, and say when a Quest has reached its goal | By passing the exam: at most one wrong among the last 12 test answers, with at least three right ones accepted and three false ones refused |
+| **4. Trusted** | **Design**: propose a design, attack one, and judge attacks | Level 3, and 10 answers that other people accepted, at least 80% of those that were settled, on 3 different days |
+
+Tests look like any other review, and nodes are not told which are which. A Quest names the level its designs need. What each level takes is the same for all Quests today; letting each Quest set it is planned. The exact rules are in [PROTOCOL.md](../PROTOCOL.md).
 
 ## What this does not prove
 

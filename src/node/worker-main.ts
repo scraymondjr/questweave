@@ -12,7 +12,7 @@
 // prints one JSON line per thing it did. The lazy modes script a careless or
 // hostile node, to show what the hub does about one.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { generateKeyPair, GOAL_TASK, type KeyPair, PROPOSE_TASK, READING_REVIEW_TASK, READING_TASK, type Rulebook, rulebook, SCREEN_TASK, seal } from "../protocol/index.ts";
+import { ATTACK_TASK, DESIGN_TASK, generateKeyPair, GOAL_TASK, WEIGH_TASK, type KeyPair, PROPOSE_TASK, READING_REVIEW_TASK, READING_TASK, type Rulebook, rulebook, SCREEN_TASK, seal } from "../protocol/index.ts";
 import { HubClient } from "./client.ts";
 import { runModelWorker } from "./model-worker.ts";
 import { honestReview, type Packet, type TaskSpec, workClaim } from "./work.ts";
@@ -87,7 +87,7 @@ if (theirs?.sha256 !== follows.sha256) {
   process.exit(2);
 }
 const registered = await client.register(declared, follows);
-say("register", { status: registered.status, key: client.key.id, protocol: follows.version, registered: registered.body.registered ?? false, error: registered.body.error });
+say("register", { status: registered.status, key: client.key.id, protocol: follows.version, registered: registered.body.registered ?? false, tier: registered.body.tier, error: registered.body.error });
 if (registered.status !== 200) process.exit(2);
 
 if (command) {
@@ -101,7 +101,7 @@ if (command) {
   let idle = 0;
   while (idle < Number(args.idle ?? 10)) {
     // Saying what a passage means, checking it, and asking what comes next take reading. A script cannot, so it does not ask for them.
-    const got = leased((await client.leaseNext({ types, exclude: [READING_TASK, READING_REVIEW_TASK, PROPOSE_TASK, SCREEN_TASK, GOAL_TASK] })).body);
+    const got = leased((await client.leaseNext({ types, exclude: [DESIGN_TASK, ATTACK_TASK, WEIGH_TASK, READING_TASK, READING_REVIEW_TASK, PROPOSE_TASK, SCREEN_TASK, GOAL_TASK] })).body);
     if (!got) {
       idle++;
       await Bun.sleep(Number(args.poll ?? 150));

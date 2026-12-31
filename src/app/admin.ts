@@ -57,7 +57,7 @@ function status(engine: Engine, hub: Hub) {
     people: engine.store.db
       .query<{ person: string; keys: number }, []>("SELECT person, count(*) AS keys FROM key_people GROUP BY person ORDER BY person")
       .all()
-      .map((row) => ({ ...row, standing: engine.standing.status(row.person), ...engine.checks.trust(row.person), may_propose: engine.checks.exam(row.person) })),
+      .map((row) => ({ ...row, standing: engine.standing.status(row.person), ...engine.checks.trust(row.person), may_propose: engine.checks.exam(row.person), tier: engine.checks.tier(row.person) })),
     result_signatures: hub.auditResultSignatures(),
     metrics: metricsFromLog(engine.store.events()),
   };

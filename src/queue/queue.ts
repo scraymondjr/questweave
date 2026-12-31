@@ -219,6 +219,11 @@ export class LeaseQueue {
     return outcome;
   }
 
+  /** Whether this node holds as many leases as it may. */
+  full = (nodeId: string): boolean => this.policy.maxActiveLeases !== null && this.active(nodeId) >= this.policy.maxActiveLeases;
+
+  private active = (nodeId: string): number => this.store.db.query<{ n: number }, [string]>("SELECT count(*) AS n FROM leases WHERE node_id = ? AND state = 'active'").get(nodeId)!.n;
+
   /** Moves a task to a terminal state, reopens a parked one, or cancels an open one. */
   closeTask(taskId: number, state: "verified" | "rejected" | "cancelled" | "open", reason: string, actor = this.actor): void {
     this.store.write((now) => {
@@ -256,9 +261,7 @@ export class LeaseQueue {
       const person = this.store.personOf(nodeId);
       const cap = this.policy.maxActiveLeases;
       if (cap !== null) {
-        const held = this.store.db
-          .query<{ n: number }, [string]>("SELECT count(*) AS n FROM leases WHERE node_id = ? AND state = 'active'")
-          .get(nodeId)!.n;
+        const held = this.active(nodeId);
         if (held >= cap) {
           this.store.log(now, null, nodeId, "lease.deny", `node:${nodeId}`, null, { reason: "active_lease_cap", held, cap });
           return null;

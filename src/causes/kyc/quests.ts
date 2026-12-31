@@ -28,12 +28,24 @@ export const line: QuestLine = {
   quests: [
     {
       key: "kyc-worldwide",
-      title: "Make KYC obsolete: what does it cost the world, and what crime does it stop?",
-      goal: "for 100 countries, official sources show what identity rules cost, how much crime they stop, whom they shut out and whose data has leaked, and every one of these figures that no official body has is named as missing",
+      title: "Make KYC obsolete: what does it cost, what does it stop, and what could replace it?",
+      goal: "at least three complete designs that could replace KYC are written out, have held against every kind of attack, and are ranked by how they held up; and they rest on official figures from 100 countries for what identity rules cost, how much crime they stop, whom they shut out and whose data has leaked, with every figure that no official body has named as missing",
       place: "Every country",
       level: "International",
-      summary: "To replace KYC, a design has to beat it, and nobody has the full account of what it costs and what it catches. This Quest builds that account, country by country, from auditors, regulators and police.",
+      summary: "To replace KYC, a design has to beat it. This Quest builds the full account of what KYC costs and catches, country by country. On that evidence trusted nodes design replacements, and others try to break them, until the best ones are left, in order.",
       snapshots: "snapshots/kyc/worldwide",
+      designs: {
+        wanted: 3,
+        tier: 4,
+        atOnce: 5,
+        tries: 2,
+        attacks: [
+          { key: "launder", name: "Launder money through it", aim: "Move the proceeds of a crime through it without being stopped or noticed, or use it to pay for a crime." },
+          { key: "unmask", name: "Unmask its users", aim: "Find out who an honest user is or what they pay for, or gather identity data that can leak or be sold." },
+          { key: "lock-out", name: "Lock people out", aim: "Leave honest people without service, above all those without papers, a phone, money or a fixed address, or let one party shut somebody out unfairly." },
+          { key: "undermine", name: "Undermine its case", aim: "Show that it claims something its earlier answers do not support, that it needs a party nobody could trust, or that it could not be built or run as described." },
+        ],
+      },
       questions: [
         ["cost", "What it costs banks", COSTS, "What did complying with the Bank Secrecy Act cost the banks that GAO looked at, which duties cost the most, and for which banks was the burden greatest?"],
         ["use", "What investigators get from it", COSTS, "What evidence does GAO give that investigators use the reports banks file, and which agencies does it say may be missing out on them?"],
@@ -48,8 +60,6 @@ export const line: QuestLine = {
         ["scans", "Leaked identity documents", CANADA, "What was reportedly taken in the breach at IDScan.net, and what do businesses use its technology for?"],
       ],
     },
-    { key: "kyc-replacement", title: "What could do KYC's job without anyone's papers?", place: "Every country", level: "International", summary: "Would set out complete designs that stop the same crimes and hold no identity papers, each measured against what the first Quest finds." },
-    { key: "kyc-attack", title: "Which of those designs survives attack?", place: "Every country", level: "International", summary: "Would have everyone try to launder money through each design, unmask its users or lock people out, until one is left standing or none is." },
     { key: "kyc-law", title: "What law would let it replace KYC?", place: "Every country", level: "International", summary: "Would draft the change each country needs, from the treaties and rules that demand KYC now." },
   ],
 };
